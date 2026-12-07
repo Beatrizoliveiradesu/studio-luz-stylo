@@ -24,4 +24,6 @@ export {
   IconX,
   IconCalendar,
   IconPhone,
+  IconDownload,
+  IconCheck,
 } from './Icons';
