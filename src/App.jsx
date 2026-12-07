@@ -1,7 +1,7 @@
-import { BrandShell } from './components';
+import { Dashboard } from './pages';
 
 export function App() {
-  return <BrandShell />;
+  return <Dashboard />;
 }
 
 export default App;

@@ -14,3 +14,5 @@ export {
   agendamentosService,
   vendasService,
 } from './database';
+
+export { buscarDadosDashboard } from './dashboardService';

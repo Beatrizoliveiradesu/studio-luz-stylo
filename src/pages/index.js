@@ -1,11 +1,13 @@
+export { Dashboard } from './Dashboard';
+
 /**
- * Registro das páginas planejadas para o Studio Luz & Stylo - Gestão do Salão.
- * As telas serão implementadas nas próximas etapas sobre esta estrutura inicial.
+ * Registro das páginas do Studio Luz & Stylo - Gestão do Salão.
  */
 export const PAGINAS_PLANEJADAS = Object.freeze([
-  { id: 'clientes', caminho: '/clientes', titulo: 'Clientes' },
-  { id: 'servicos', caminho: '/servicos', titulo: 'Serviços' },
-  { id: 'produtos_estoque', caminho: '/estoque', titulo: 'Produtos e Estoque' },
-  { id: 'agendamentos', caminho: '/agendamentos', titulo: 'Agendamentos' },
-  { id: 'vendas', caminho: '/vendas', titulo: 'Vendas' },
+  { id: 'dashboard', caminho: '/', titulo: 'Dashboard', implementada: true },
+  { id: 'clientes', caminho: '/clientes', titulo: 'Clientes', implementada: false },
+  { id: 'servicos', caminho: '/servicos', titulo: 'Serviços', implementada: false },
+  { id: 'produtos_estoque', caminho: '/estoque', titulo: 'Produtos e Estoque', implementada: false },
+  { id: 'agendamentos', caminho: '/agendamentos', titulo: 'Agendamentos', implementada: false },
+  { id: 'vendas', caminho: '/vendas', titulo: 'Vendas', implementada: false },
 ]);
