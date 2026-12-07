@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+  --color-salon-black: #0a0a0a;
+  --color-salon-surface: #141414;
+  --color-salon-elevated: #1e1e1e;
+  --color-salon-border: #2e2614;
+  --color-salon-gold: #d4af37;
+  --color-salon-gold-light: #f3d97e;
+  --color-salon-gold-dark: #9e7b16;
+  --color-salon-ivory: #f5f0e6;
+  --color-salon-muted: #a39b8b;
+
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-salon-black);
+    color: var(--color-salon-ivory);
+    font-family: var(--font-sans);
+    min-height: 100%;
+  }
+}
