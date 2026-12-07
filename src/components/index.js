@@ -1,4 +1,5 @@
 export { SalonHeader } from './SalonHeader';
+export { BrandShell } from './BrandShell';
 export { KpiCard } from './KpiCard';
 export { ServicosDiaCard } from './ServicosDiaCard';
 export { EstoqueBaixoCard } from './EstoqueBaixoCard';

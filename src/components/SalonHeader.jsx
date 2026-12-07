@@ -33,10 +33,14 @@ export function SalonHeader({ paginaAtual = 'dashboard', onNavegar }) {
               <button
                 type="button"
                 onClick={() => onNavegar?.('dashboard')}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-salon-gold bg-salon-black font-display text-lg font-bold tracking-wider text-salon-gold shadow-lg shadow-salon-gold/10 transition hover:scale-105"
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-salon-gold/50 bg-black shadow-lg shadow-salon-gold/15 transition hover:scale-105"
                 title="Ir para o Dashboard"
               >
-                L&amp;S
+                <img
+                  src="/icons/icon-192.png"
+                  alt="Logo oficial Studio Luz & Stylo"
+                  className="h-full w-full object-cover"
+                />
               </button>
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">

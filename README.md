@@ -6,7 +6,7 @@ Aplicação web progressiva (**React + Vite + Tailwind CSS + PWA + Supabase**) c
 
 ## Estrutura de Pastas
 
-- `public/icons/` — Ícones do PWA (`icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`)
+- `public/icons/` — Ícones oficiais do PWA (`icon.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`)
 - `supabase/schema.sql` — Script SQL com as tabelas do banco de dados
 - `src/components/` — Componentes reutilizáveis, cabeçalho, modais e cartões
 - `src/constants/` — Identidade visual e regras de domínio do salão
