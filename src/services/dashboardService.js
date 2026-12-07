@@ -3,6 +3,9 @@ import { demoStore } from './demoStore';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import { obterIntervaloDiaLocal } from '../utils/formatters';
 
+/**
+ * Consolida os indicadores financeiros, serviços do dia e alertas de estoque baixo.
+ */
 function resumirDadosDashboard({
   modoDemo,
   vendasHoje,

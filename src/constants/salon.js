@@ -63,6 +63,14 @@ export const STATUS_AGENDAMENTO_MAP = Object.freeze(
   Object.fromEntries(STATUS_AGENDAMENTO.map((item) => [item.valor, item]))
 );
 
+export const FORMAS_PAGAMENTO = Object.freeze([
+  { valor: 'pix', rotulo: 'PIX' },
+  { valor: 'cartao_credito', rotulo: 'Cartão de Crédito' },
+  { valor: 'cartao_debito', rotulo: 'Cartão de Débito' },
+  { valor: 'dinheiro', rotulo: 'Dinheiro' },
+  { valor: 'outro', rotulo: 'Outro' },
+]);
+
 export const PROFISSIONAIS_SUGERIDOS = Object.freeze([
   'Beatriz Oliveira',
   'Marina Souza',
@@ -90,7 +98,13 @@ export const SERVICOS_INICIAIS_PADRAO = Object.freeze([
     preco: 520,
   },
   {
-    nome: 'Botox Capilar / Progressiva',
+    nome: 'Botox Capilar',
+    categoria: 'Tratamento',
+    duracao_minutos: 90,
+    preco: 220,
+  },
+  {
+    nome: 'Progressiva Orgânica',
     categoria: 'Tratamento',
     duracao_minutos: 120,
     preco: 280,
@@ -118,5 +132,63 @@ export const SERVICOS_INICIAIS_PADRAO = Object.freeze([
     categoria: 'Estética',
     duracao_minutos: 40,
     preco: 80,
+  },
+]);
+
+/**
+ * Regras de consumo automático de produtos por tipo de serviço.
+ * Cada regra relaciona palavras-chave do serviço às categorias baixadas do estoque.
+ */
+export const REGRAS_CONSUMO_SERVICOS = Object.freeze([
+  {
+    palavrasChave: ['mechas', 'luzes', 'balayage', 'morena iluminada', 'descolor'],
+    itens: [
+      { categoria: 'Pó Descolorante', quantidade: 1 },
+      { categoria: 'Oxigenada', quantidade: 1 },
+    ],
+  },
+  {
+    palavrasChave: ['coloracao', 'tinta', 'tintura', 'retoque de raiz'],
+    itens: [
+      { categoria: 'Tinta', quantidade: 1 },
+      { categoria: 'Oxigenada', quantidade: 1 },
+    ],
+  },
+  {
+    palavrasChave: ['progressiva', 'alisamento', 'selagem'],
+    itens: [{ categoria: 'Progressiva', quantidade: 1 }],
+  },
+  {
+    palavrasChave: ['botox'],
+    itens: [{ categoria: 'Botox Capilar', quantidade: 1 }],
+  },
+  {
+    palavrasChave: [
+      'cronograma',
+      'hidratacao',
+      'nutricao',
+      'reconstrucao',
+      'mascara',
+    ],
+    itens: [{ categoria: 'Máscara Cronograma', quantidade: 1 }],
+  },
+  {
+    palavrasChave: ['fibra de vidro', 'fibra'],
+    itens: [
+      { categoria: 'Fibra de Vidro', quantidade: 1 },
+      { categoria: 'Gel', quantidade: 1 },
+    ],
+  },
+  {
+    palavrasChave: ['banho de gel', 'unha em gel', 'gel'],
+    itens: [{ categoria: 'Gel', quantidade: 1 }],
+  },
+  {
+    palavrasChave: ['manicure', 'pedicure', 'esmaltacao', 'esmalte'],
+    itens: [{ categoria: 'Esmalte', quantidade: 1 }],
+  },
+  {
+    palavrasChave: ['henna', 'sobrancelha'],
+    itens: [{ categoria: 'Henna', quantidade: 1 }],
   },
 ]);

@@ -16,6 +16,7 @@ import {
 import { CATEGORIAS_ESTOQUE, UNIDADES_ESTOQUE } from '../constants/salon';
 import { useEstoque } from '../hooks';
 import { formatarMoeda } from '../utils/formatters';
+import { validarProdutoEstoque } from '../utils/validators';
 
 const FORM_INICIAL = {
   nome: '',
@@ -56,7 +57,9 @@ export function Estoque() {
   const [modalAberto, setModalAberto] = useState(false);
   const [produtoEditando, setProdutoEditando] = useState(null);
   const [form, setForm] = useState(FORM_INICIAL);
+  const [errosCampo, setErrosCampo] = useState({});
   const [erroForm, setErroForm] = useState('');
+  const [mensagemSucesso, setMensagemSucesso] = useState('');
 
   const [produtoParaExcluir, setProdutoParaExcluir] = useState(null);
 
@@ -99,13 +102,22 @@ export function Estoque() {
     });
   }, [produtos, busca, categoriaFiltro, somenteBaixo]);
 
+  /** Atualiza um campo do formulário e limpa o erro específico correspondente. */
+  function atualizarCampo(campo, valor) {
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+    setErrosCampo((prev) => ({ ...prev, [campo]: undefined }));
+  }
+
+  /** Abre o modal em branco para cadastrar um novo produto no estoque. */
   function abrirNovoProduto() {
     setProdutoEditando(null);
     setForm(FORM_INICIAL);
+    setErrosCampo({});
     setErroForm('');
     setModalAberto(true);
   }
 
+  /** Preenche o modal com os dados do produto selecionado para edição. */
   function abrirEdicao(produto) {
     setProdutoEditando(produto);
     setForm({
@@ -119,45 +131,54 @@ export function Estoque() {
       preco_custo: Number(produto.preco_custo ?? 0),
       preco_venda: Number(produto.preco_venda ?? 0),
     });
+    setErrosCampo({});
     setErroForm('');
     setModalAberto(true);
   }
 
+  /** Fecha o modal de produto e limpa os estados temporários de validação. */
   function fecharModal() {
     setModalAberto(false);
     setProdutoEditando(null);
+    setErrosCampo({});
     setErroForm('');
   }
 
+  /** Valida e envia os dados do produto para criação ou atualização. */
   async function handleSalvar(event) {
     event.preventDefault();
-    const nomeLimpo = form.nome.trim();
-    if (!nomeLimpo) {
-      setErroForm('Informe o nome do produto.');
+
+    const { valido, erros } = validarProdutoEstoque(form);
+    if (!valido) {
+      setErrosCampo(erros);
+      setErroForm('Corrija os campos destacados antes de salvar o produto.');
       return;
     }
 
-    const quantidadeAtual = Math.max(0, Number(form.quantidade_atual || 0));
-    const estoqueMinimo = Math.max(0, Number(form.estoque_minimo || 0));
-
     const payload = {
-      nome: nomeLimpo,
-      categoria: form.categoria || 'Outros',
+      nome: form.nome.trim(),
+      categoria: form.categoria,
       marca: form.marca.trim() || null,
       sku: form.sku.trim() || null,
       unidade: form.unidade || 'un',
-      quantidade_atual: Number.isNaN(quantidadeAtual) ? 0 : Math.floor(quantidadeAtual),
-      estoque_minimo: Number.isNaN(estoqueMinimo) ? 0 : Math.floor(estoqueMinimo),
-      preco_custo: Math.max(0, Number(form.preco_custo || 0)),
-      preco_venda: Math.max(0, Number(form.preco_venda || 0)),
+      quantidade_atual: Math.floor(Number(form.quantidade_atual)),
+      estoque_minimo: Math.floor(Number(form.estoque_minimo)),
+      preco_custo: Number(form.preco_custo || 0),
+      preco_venda: Number(form.preco_venda || 0),
       ativo: true,
     };
 
     try {
       if (produtoEditando) {
         await atualizarProduto(produtoEditando.id, payload);
+        setMensagemSucesso(
+          `Produto "${payload.nome}" atualizado com sucesso.`
+        );
       } else {
         await criarProduto(payload);
+        setMensagemSucesso(
+          `Produto "${payload.nome}" cadastrado no estoque.`
+        );
       }
       fecharModal();
     } catch (err) {
@@ -165,13 +186,16 @@ export function Estoque() {
     }
   }
 
+  /** Confirma a remoção definitiva do produto selecionado no estoque. */
   async function handleConfirmarExclusao() {
     if (!produtoParaExcluir) return;
     try {
+      const nomeRemovido = produtoParaExcluir.nome;
       await removerProduto(produtoParaExcluir.id);
       setProdutoParaExcluir(null);
+      setMensagemSucesso(`Produto "${nomeRemovido}" excluído do estoque.`);
     } catch {
-      // Erro exibido no StatusBanner
+      setProdutoParaExcluir(null);
     }
   }
 
@@ -213,8 +237,10 @@ export function Estoque() {
 
       <StatusBanner
         erro={erro}
+        sucesso={mensagemSucesso}
         onTentarNovamente={recarregar}
         onFecharErro={limparErro}
+        onFecharSucesso={() => setMensagemSucesso('')}
       />
 
       {resumo.baixoCount > 0 && !carregando ? (
@@ -503,9 +529,12 @@ export function Estoque() {
         subtitulo="Controle de produtos de cabelo, unhas e estética do salão"
         onFechar={fecharModal}
       >
-        <form onSubmit={handleSalvar} className="space-y-4">
+        <form noValidate onSubmit={handleSalvar} className="space-y-4">
           {erroForm ? (
-            <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+            >
               {erroForm}
             </p>
           ) : null}
@@ -516,14 +545,16 @@ export function Estoque() {
             </label>
             <input
               type="text"
-              required
               value={form.nome}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, nome: event.target.value }))
-              }
+              onChange={(event) => atualizarCampo('nome', event.target.value)}
               placeholder="Ex.: Tinta Louro Dourado 8.3"
-              className={INPUT_CLASSE}
+              className={`${INPUT_CLASSE} ${
+                errosCampo.nome ? 'border-rose-500' : ''
+              }`}
             />
+            {errosCampo.nome ? (
+              <p className="mt-1 text-xs text-rose-300">{errosCampo.nome}</p>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -534,9 +565,11 @@ export function Estoque() {
               <select
                 value={form.categoria}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, categoria: event.target.value }))
+                  atualizarCampo('categoria', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.categoria ? 'border-rose-500' : ''
+                }`}
               >
                 {CATEGORIAS_ESTOQUE.map((cat) => (
                   <option key={cat} value={cat}>
@@ -544,18 +577,25 @@ export function Estoque() {
                   </option>
                 ))}
               </select>
+              {errosCampo.categoria ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.categoria}
+                </p>
+              ) : null}
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-salon-gold-light">
-                Unidade
+                Unidade *
               </label>
               <select
                 value={form.unidade}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, unidade: event.target.value }))
+                  atualizarCampo('unidade', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.unidade ? 'border-rose-500' : ''
+                }`}
               >
                 {UNIDADES_ESTOQUE.map((un) => (
                   <option key={un.valor} value={un.valor}>
@@ -563,6 +603,11 @@ export function Estoque() {
                   </option>
                 ))}
               </select>
+              {errosCampo.unidade ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.unidade}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -574,9 +619,7 @@ export function Estoque() {
               <input
                 type="text"
                 value={form.marca}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, marca: event.target.value }))
-                }
+                onChange={(event) => atualizarCampo('marca', event.target.value)}
                 placeholder="Ex.: Luz Pro"
                 className={INPUT_CLASSE}
               />
@@ -589,12 +632,15 @@ export function Estoque() {
               <input
                 type="text"
                 value={form.sku}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, sku: event.target.value }))
-                }
+                onChange={(event) => atualizarCampo('sku', event.target.value)}
                 placeholder="Ex.: TNT-830"
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.sku ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.sku ? (
+                <p className="mt-1 text-xs text-rose-300">{errosCampo.sku}</p>
+              ) : null}
             </div>
           </div>
 
@@ -607,16 +653,19 @@ export function Estoque() {
                 type="number"
                 min="0"
                 step="1"
-                required
                 value={form.quantidade_atual}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    quantidade_atual: event.target.value,
-                  }))
+                  atualizarCampo('quantidade_atual', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.quantidade_atual ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.quantidade_atual ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.quantidade_atual}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -627,16 +676,19 @@ export function Estoque() {
                 type="number"
                 min="0"
                 step="1"
-                required
                 value={form.estoque_minimo}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    estoque_minimo: event.target.value,
-                  }))
+                  atualizarCampo('estoque_minimo', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.estoque_minimo ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.estoque_minimo ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.estoque_minimo}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -651,13 +703,17 @@ export function Estoque() {
                 step="0.01"
                 value={form.preco_custo}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    preco_custo: event.target.value,
-                  }))
+                  atualizarCampo('preco_custo', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.preco_custo ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.preco_custo ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.preco_custo}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -670,13 +726,17 @@ export function Estoque() {
                 step="0.01"
                 value={form.preco_venda}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    preco_venda: event.target.value,
-                  }))
+                  atualizarCampo('preco_venda', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.preco_venda ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.preco_venda ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.preco_venda}
+                </p>
+              ) : null}
             </div>
           </div>
 

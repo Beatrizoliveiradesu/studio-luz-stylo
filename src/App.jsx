@@ -10,16 +10,23 @@ const ROTAS_ATIVAS = {
   agendamentos: Agendamentos,
 };
 
+/**
+ * Lê o identificador da tela atual a partir do hash da URL.
+ */
 function obterPaginaDoHash() {
   if (typeof window === 'undefined') return 'dashboard';
   const id = window.location.hash.replace(/^#\/?/, '');
   return ROTAS_ATIVAS[id] ? id : 'dashboard';
 }
 
+/**
+ * Componente raiz que coordena cabeçalho, navegação e rodapé da aplicação.
+ */
 export function App() {
   const [paginaAtual, setPaginaAtual] = useState(obterPaginaDoHash);
 
   useEffect(() => {
+    /** Sincroniza a página ativa quando o hash do navegador muda. */
     const handleHashChange = () => {
       setPaginaAtual(obterPaginaDoHash());
     };
@@ -28,6 +35,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
+  /** Navega entre os módulos ativos atualizando o estado e o hash da URL. */
   const navegarPara = useCallback((paginaId) => {
     if (!ROTAS_ATIVAS[paginaId]) return;
     setPaginaAtual(paginaId);

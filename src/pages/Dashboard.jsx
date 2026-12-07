@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import {
   EstoqueBaixoCard,
   IconAlertTriangle,
   IconDollar,
+  IconPlus,
   IconRefresh,
   IconScissors,
   IconUsers,
   KpiCard,
   ServicosDiaCard,
   StatusBanner,
+  VendaRapidaModal,
 } from '../components';
 import { useDashboard } from '../hooks';
 import { formatarHora, formatarMoeda } from '../utils/formatters';
@@ -17,6 +20,8 @@ import { formatarHora, formatarMoeda } from '../utils/formatters';
  */
 export function Dashboard({ onNavegar }) {
   const { dados, carregando, erro, recarregar } = useDashboard();
+  const [modalVendaAberto, setModalVendaAberto] = useState(false);
+  const [mensagemSucesso, setMensagemSucesso] = useState('');
 
   const faturamentoDia = dados?.faturamentoDia ?? 0;
   const vendasPagasCount = dados?.vendasPagasCount ?? 0;
@@ -37,6 +42,27 @@ export function Dashboard({ onNavegar }) {
       ? `${produtosEstoqueBaixo.length} ${produtosEstoqueBaixo.length === 1 ? 'item precisa' : 'itens precisam'} de reposição`
       : 'Todos os produtos acima do mínimo';
 
+  /** Atualiza os indicadores do Dashboard após registrar uma venda de serviço. */
+  function handleVendaConcluida(venda) {
+    const baixas = venda?._baixasEstoque || [];
+    if (baixas.length > 0) {
+      const resumoBaixas = baixas
+        .map(
+          (item) =>
+            `${item.nome} (-${item.quantidadeBaixada} ${item.unidade}, saldo: ${item.novaQuantidade} ${item.unidade})`
+        )
+        .join('; ');
+      setMensagemSucesso(
+        `Venda de ${formatarMoeda(venda.valor_total)} registrada! Baixa automática no estoque: ${resumoBaixas}.`
+      );
+    } else {
+      setMensagemSucesso(
+        `Venda de ${formatarMoeda(venda.valor_total)} registrada com sucesso!`
+      );
+    }
+    recarregar();
+  }
+
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -49,7 +75,7 @@ export function Dashboard({ onNavegar }) {
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {dados?.atualizadoEm && !carregando ? (
             <p className="text-xs text-salon-muted">
               Atualizado às {formatarHora(dados.atualizadoEm)}
@@ -60,17 +86,31 @@ export function Dashboard({ onNavegar }) {
             type="button"
             onClick={recarregar}
             disabled={carregando}
-            className="inline-flex items-center gap-2 rounded-xl border border-salon-gold/50 bg-salon-gold/15 px-3.5 py-2 text-xs font-semibold text-salon-gold-light transition hover:bg-salon-gold/25 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl border border-salon-border bg-salon-surface px-3.5 py-2 text-xs font-medium text-salon-ivory transition hover:border-salon-gold/50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <IconRefresh
               className={`h-3.5 w-3.5 ${carregando ? 'animate-spin' : ''}`}
             />
             {carregando ? 'Atualizando...' : 'Atualizar'}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setModalVendaAberto(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-salon-gold bg-salon-gold px-4 py-2 text-xs font-bold text-salon-black shadow-lg shadow-salon-gold/20 transition hover:bg-salon-gold-light"
+          >
+            <IconPlus className="h-4 w-4" />
+            Venda de Serviço
+          </button>
         </div>
       </section>
 
-      <StatusBanner erro={erro} onTentarNovamente={recarregar} />
+      <StatusBanner
+        erro={erro}
+        sucesso={mensagemSucesso}
+        onTentarNovamente={recarregar}
+        onFecharSucesso={() => setMensagemSucesso('')}
+      />
 
       <section
         aria-label="Indicadores principais"
@@ -150,6 +190,12 @@ export function Dashboard({ onNavegar }) {
           ) : null}
         </div>
       </section>
+
+      <VendaRapidaModal
+        aberto={modalVendaAberto}
+        onFechar={() => setModalVendaAberto(false)}
+        onSucesso={handleVendaConcluida}
+      />
     </div>
   );
 }

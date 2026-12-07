@@ -15,6 +15,7 @@ import {
 } from '../components';
 import { useClientes } from '../hooks';
 import { formatarDataCurta, obterHojeInput } from '../utils/formatters';
+import { aplicarMascaraTelefone, validarCliente } from '../utils/validators';
 
 const FORM_INICIAL = {
   nome: '',
@@ -27,6 +28,9 @@ const FORM_INICIAL = {
 const INPUT_CLASSE =
   'w-full rounded-xl border border-salon-border bg-salon-black/80 px-3.5 py-2.5 text-sm text-salon-ivory placeholder:text-salon-muted/60 focus:border-salon-gold focus:outline-none';
 
+/**
+ * Extrai até duas letras iniciais do nome da cliente para o avatar do cartão.
+ */
 function obterIniciais(nome) {
   const partes = (nome || '').trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) return 'CL';
@@ -56,7 +60,9 @@ export function Clientes() {
   const [modalAberto, setModalAberto] = useState(false);
   const [clienteEditando, setClienteEditando] = useState(null);
   const [form, setForm] = useState(FORM_INICIAL);
+  const [errosCampo, setErrosCampo] = useState({});
   const [erroForm, setErroForm] = useState('');
+  const [mensagemSucesso, setMensagemSucesso] = useState('');
 
   const [clienteParaExcluir, setClienteParaExcluir] = useState(null);
 
@@ -107,13 +113,22 @@ export function Clientes() {
     });
   }, [clientes, busca, ordenacao]);
 
+  /** Atualiza um campo do formulário e limpa o erro específico correspondente. */
+  function atualizarCampo(campo, valor) {
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+    setErrosCampo((prev) => ({ ...prev, [campo]: undefined }));
+  }
+
+  /** Abre o modal em branco para cadastrar uma nova cliente. */
   function abrirNovaCliente() {
     setClienteEditando(null);
     setForm({ ...FORM_INICIAL, ultima_visita: obterHojeInput() });
+    setErrosCampo({});
     setErroForm('');
     setModalAberto(true);
   }
 
+  /** Abre o modal preenchido com os dados da cliente escolhida para edição. */
   function abrirEdicao(cliente) {
     setClienteEditando(cliente);
     setForm({
@@ -123,29 +138,35 @@ export function Clientes() {
       historico: cliente.historico || cliente.observacoes || '',
       email: cliente.email || '',
     });
+    setErrosCampo({});
     setErroForm('');
     setModalAberto(true);
   }
 
+  /** Fecha o modal de cliente e limpa mensagens de validação. */
   function fecharModal() {
     setModalAberto(false);
     setClienteEditando(null);
+    setErrosCampo({});
     setErroForm('');
   }
 
+  /** Valida os campos do formulário e persiste a criação ou atualização da cliente. */
   async function handleSalvar(event) {
     event.preventDefault();
-    const nomeLimpo = form.nome.trim();
-    if (!nomeLimpo) {
-      setErroForm('Informe o nome da cliente.');
+
+    const { valido, erros } = validarCliente(form);
+    if (!valido) {
+      setErrosCampo(erros);
+      setErroForm('Corrija os campos destacados antes de salvar a cliente.');
       return;
     }
 
     const historicoLimpo = form.historico.trim() || null;
 
     const payload = {
-      nome: nomeLimpo,
-      telefone: form.telefone.trim() || null,
+      nome: form.nome.trim(),
+      telefone: form.telefone.trim(),
       ultima_visita: form.ultima_visita || null,
       historico: historicoLimpo,
       observacoes: historicoLimpo,
@@ -156,8 +177,10 @@ export function Clientes() {
     try {
       if (clienteEditando) {
         await atualizarCliente(clienteEditando.id, payload);
+        setMensagemSucesso(`Cadastro de "${payload.nome}" atualizado.`);
       } else {
         await criarCliente(payload);
+        setMensagemSucesso(`Cliente "${payload.nome}" cadastrada com sucesso.`);
       }
       fecharModal();
     } catch (err) {
@@ -165,11 +188,14 @@ export function Clientes() {
     }
   }
 
+  /** Confirma a exclusão da cliente selecionada. */
   async function handleConfirmarExclusao() {
     if (!clienteParaExcluir) return;
     try {
+      const nomeRemovido = clienteParaExcluir.nome;
       await removerCliente(clienteParaExcluir.id);
       setClienteParaExcluir(null);
+      setMensagemSucesso(`Cliente "${nomeRemovido}" removida do cadastro.`);
     } catch {
       setClienteParaExcluir(null);
     }
@@ -213,8 +239,10 @@ export function Clientes() {
 
       <StatusBanner
         erro={erro}
+        sucesso={mensagemSucesso}
         onTentarNovamente={recarregar}
         onFecharErro={limparErro}
+        onFecharSucesso={() => setMensagemSucesso('')}
       />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -378,9 +406,12 @@ export function Clientes() {
         subtitulo="Cadastro completo com telefone, histórico e última visita"
         onFechar={fecharModal}
       >
-        <form onSubmit={handleSalvar} className="space-y-4">
+        <form noValidate onSubmit={handleSalvar} className="space-y-4">
           {erroForm ? (
-            <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+            >
               {erroForm}
             </p>
           ) : null}
@@ -391,30 +422,42 @@ export function Clientes() {
             </label>
             <input
               type="text"
-              required
               value={form.nome}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, nome: event.target.value }))
-              }
+              onChange={(event) => atualizarCampo('nome', event.target.value)}
               placeholder="Ex.: Camila Andrade"
-              className={INPUT_CLASSE}
+              className={`${INPUT_CLASSE} ${
+                errosCampo.nome ? 'border-rose-500' : ''
+              }`}
             />
+            {errosCampo.nome ? (
+              <p className="mt-1 text-xs text-rose-300">{errosCampo.nome}</p>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-salon-gold-light">
-                Telefone / WhatsApp
+                Telefone / WhatsApp *
               </label>
               <input
                 type="tel"
                 value={form.telefone}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, telefone: event.target.value }))
+                  atualizarCampo(
+                    'telefone',
+                    aplicarMascaraTelefone(event.target.value)
+                  )
                 }
                 placeholder="(11) 99999-9999"
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.telefone ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.telefone ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.telefone}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -425,13 +468,17 @@ export function Clientes() {
                 type="date"
                 value={form.ultima_visita}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    ultima_visita: event.target.value,
-                  }))
+                  atualizarCampo('ultima_visita', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.ultima_visita ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.ultima_visita ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.ultima_visita}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -443,7 +490,7 @@ export function Clientes() {
               rows={4}
               value={form.historico}
               onChange={(event) =>
-                setForm((prev) => ({ ...prev, historico: event.target.value }))
+                atualizarCampo('historico', event.target.value)
               }
               placeholder="Ex.: Tonalizante 8.3 + oxigenada 20 vol, cronograma capilar quinzenal..."
               className={INPUT_CLASSE}
@@ -457,12 +504,15 @@ export function Clientes() {
             <input
               type="email"
               value={form.email}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, email: event.target.value }))
-              }
+              onChange={(event) => atualizarCampo('email', event.target.value)}
               placeholder="cliente@email.com"
-              className={INPUT_CLASSE}
+              className={`${INPUT_CLASSE} ${
+                errosCampo.email ? 'border-rose-500' : ''
+              }`}
             />
+            {errosCampo.email ? (
+              <p className="mt-1 text-xs text-rose-300">{errosCampo.email}</p>
+            ) : null}
           </div>
 
           <div className="flex items-center justify-end gap-3 border-t border-salon-border pt-4">

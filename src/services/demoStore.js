@@ -1,13 +1,19 @@
-import { SERVICOS_INICIAIS_PADRAO } from '../constants/salon';
+import { SERVICOS_INICIAIS_PADRAO } from '../constants/salon.js';
 
-const STORAGE_KEY = 'studio_luz_stylo_demo_v1';
+const STORAGE_KEY = 'studio_luz_stylo_demo_v2';
 
+/**
+ * Gera uma data/hora ISO para o dia atual na hora e minuto informados.
+ */
 function criarHorarioHojeIso(hora, minuto) {
   const data = new Date();
   data.setHours(hora, minuto, 0, 0);
   return data.toISOString();
 }
 
+/**
+ * Retorna uma data YYYY-MM-DD relativa ao dia de hoje.
+ */
 function criarDataRelativa(diasAtras) {
   const data = new Date();
   data.setDate(data.getDate() - diasAtras);
@@ -17,6 +23,9 @@ function criarDataRelativa(diasAtras) {
   return `${ano}-${mes}-${dia}`;
 }
 
+/**
+ * Gera um identificador único para registros criados no Modo Demonstração.
+ */
 function gerarId(prefixo) {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefixo}-${crypto.randomUUID()}`;
@@ -24,6 +33,9 @@ function gerarId(prefixo) {
   return `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Constrói o conjunto inicial de dados de demonstração do salão.
+ */
 function criarEstadoInicial() {
   const agora = new Date().toISOString();
 
@@ -126,7 +138,7 @@ function criarEstadoInicial() {
       marca: 'Luz Pro',
       sku: 'POD-500',
       unidade: 'un',
-      quantidade_atual: 0,
+      quantidade_atual: 2,
       estoque_minimo: 3,
       preco_custo: 78,
       preco_venda: 0,
@@ -201,7 +213,7 @@ function criarEstadoInicial() {
       marca: 'Nails Luxury',
       sku: 'GEL-024',
       unidade: 'un',
-      quantidade_atual: 2,
+      quantidade_atual: 0,
       estoque_minimo: 3,
       preco_custo: 46,
       preco_venda: 0,
@@ -245,7 +257,7 @@ function criarEstadoInicial() {
     {
       id: 'ag-1',
       cliente_id: 'cli-1',
-      servico_id: 'srv-5',
+      servico_id: 'srv-6',
       profissional: 'Beatriz Oliveira',
       data_hora: criarHorarioHojeIso(9, 0),
       duracao_minutos: 60,
@@ -271,7 +283,7 @@ function criarEstadoInicial() {
     {
       id: 'ag-3',
       cliente_id: 'cli-3',
-      servico_id: 'srv-6',
+      servico_id: 'srv-7',
       profissional: 'Marina Souza',
       data_hora: criarHorarioHojeIso(14, 30),
       duracao_minutos: 120,
@@ -297,7 +309,7 @@ function criarEstadoInicial() {
     {
       id: 'ag-5',
       cliente_id: 'cli-5',
-      servico_id: 'srv-8',
+      servico_id: 'srv-9',
       profissional: 'Marina Souza',
       data_hora: criarHorarioHojeIso(17, 30),
       duracao_minutos: 40,
@@ -314,7 +326,7 @@ function criarEstadoInicial() {
       id: 'vnd-1',
       cliente_id: 'cli-1',
       agendamento_id: 'ag-1',
-      servico_id: 'srv-5',
+      servico_id: 'srv-6',
       tipo_item: 'servico',
       descricao: 'Cronograma Capilar Ouro',
       quantidade: 1,
@@ -361,6 +373,9 @@ function criarEstadoInicial() {
 
 let memoriaFallback = null;
 
+/**
+ * Lê o estado persistido no localStorage ou cria o seed inicial de demonstração.
+ */
 function carregarEstado() {
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
@@ -382,6 +397,9 @@ function carregarEstado() {
   return memoriaFallback;
 }
 
+/**
+ * Grava o estado atual do Modo Demonstração no localStorage e em memória.
+ */
 function salvarEstado(estado) {
   memoriaFallback = estado;
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -393,6 +411,9 @@ function salvarEstado(estado) {
   }
 }
 
+/**
+ * Anexa os objetos relacionados de cliente e serviço em um agendamento.
+ */
 function hidratarAgendamento(estado, agendamento) {
   const cliente = estado.clientes.find((c) => c.id === agendamento.cliente_id);
   const servico = estado.servicos.find((s) => s.id === agendamento.servico_id);
@@ -414,6 +435,7 @@ function hidratarAgendamento(estado, agendamento) {
 }
 
 export const demoStore = {
+  /** Retorna todas as tabelas do armazenamento local já com agendamentos hidratados. */
   obterTudo() {
     const estado = carregarEstado();
     return {
@@ -424,6 +446,7 @@ export const demoStore = {
     };
   },
 
+  /** Lista registros filtrados e ordenados de uma tabela no Modo Demonstração. */
   listarTabela(tabela, { ordem = 'created_at', ascending = true, filtros = {} } = {}) {
     const estado = carregarEstado();
     let registros = [...(estado[tabela] || [])];
@@ -449,6 +472,7 @@ export const demoStore = {
     return registros;
   },
 
+  /** Busca um registro por ID dentro da tabela informada. */
   buscarPorId(tabela, id) {
     const estado = carregarEstado();
     const registro = (estado[tabela] || []).find((item) => item.id === id);
@@ -460,6 +484,7 @@ export const demoStore = {
       : registro;
   },
 
+  /** Insere um novo registro na tabela do Modo Demonstração. */
   criar(tabela, dados) {
     const estado = carregarEstado();
     const agora = new Date().toISOString();
@@ -475,6 +500,7 @@ export const demoStore = {
     return tabela === 'agendamentos' ? hidratarAgendamento(estado, novo) : novo;
   },
 
+  /** Atualiza os dados de um registro existente no Modo Demonstração. */
   atualizar(tabela, id, alteracoes) {
     const estado = carregarEstado();
     const lista = estado[tabela] || [];
@@ -494,6 +520,7 @@ export const demoStore = {
       : atualizado;
   },
 
+  /** Remove um registro respeitando vínculos de clientes e serviços com agendamentos. */
   remover(tabela, id) {
     const estado = carregarEstado();
     if (

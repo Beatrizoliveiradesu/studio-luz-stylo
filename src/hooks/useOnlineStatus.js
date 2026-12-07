@@ -9,7 +9,9 @@ export function useOnlineStatus() {
   );
 
   useEffect(() => {
+    /** Atualiza o estado quando o navegador recupera a conexão. */
     const handleOnline = () => setIsOnline(true);
+    /** Atualiza o estado quando o navegador entra em modo offline. */
     const handleOffline = () => setIsOnline(false);
 
     window.addEventListener('online', handleOnline);

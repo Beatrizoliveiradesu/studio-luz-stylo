@@ -4,6 +4,7 @@ import {
   EmptyState,
   IconCalendar,
   IconClock,
+  IconDollar,
   IconPencil,
   IconPlus,
   IconRefresh,
@@ -12,6 +13,7 @@ import {
   IconTrash,
   ModalDialog,
   StatusBanner,
+  VendaRapidaModal,
 } from '../components';
 import {
   PROFISSIONAIS_SUGERIDOS,
@@ -19,6 +21,7 @@ import {
   STATUS_AGENDAMENTO_MAP,
 } from '../constants/salon';
 import { useAgendamentos } from '../hooks';
+import { planejarBaixaEstoqueServico } from '../services';
 import {
   combinarDataHorarioParaIso,
   extrairDataLocalInput,
@@ -28,10 +31,14 @@ import {
   formatarMoeda,
   obterHojeInput,
 } from '../utils/formatters';
+import { validarAgendamento } from '../utils/validators';
 
 const INPUT_CLASSE =
   'w-full rounded-xl border border-salon-border bg-salon-black/80 px-3.5 py-2.5 text-sm text-salon-ivory placeholder:text-salon-muted/60 focus:border-salon-gold focus:outline-none';
 
+/**
+ * Monta os valores padrão do formulário de novo agendamento.
+ */
 function criarFormInicial(clientes, servicos) {
   const primeiroServico = servicos[0];
   return {
@@ -48,6 +55,18 @@ function criarFormInicial(clientes, servicos) {
 }
 
 /**
+ * Formata uma lista de baixas ou estornos de estoque para mensagem amigável na tela.
+ */
+function formatarResumoMovimentacao(itens, sinal = '-') {
+  return itens
+    .map(
+      (item) =>
+        `${item.nome} (${sinal}${item.quantidadeBaixada} ${item.unidade}, saldo: ${item.novaQuantidade} ${item.unidade})`
+    )
+    .join('; ');
+}
+
+/**
  * Tela de agenda e CRUD de agendamentos do Studio Luz & Stylo.
  */
 export function Agendamentos({ onNavegar }) {
@@ -55,6 +74,7 @@ export function Agendamentos({ onNavegar }) {
     agendamentos,
     clientes,
     servicos,
+    produtos,
     carregando,
     salvando,
     erro,
@@ -63,6 +83,7 @@ export function Agendamentos({ onNavegar }) {
     criarAgendamento,
     atualizarAgendamento,
     removerAgendamento,
+    faturarAgendamento,
     cadastrarServicosPadrao,
   } = useAgendamentos();
 
@@ -74,9 +95,12 @@ export function Agendamentos({ onNavegar }) {
   const [modalAberto, setModalAberto] = useState(false);
   const [agendamentoEditando, setAgendamentoEditando] = useState(null);
   const [form, setForm] = useState(() => criarFormInicial([], []));
+  const [errosCampo, setErrosCampo] = useState({});
   const [erroForm, setErroForm] = useState('');
+  const [mensagemSucesso, setMensagemSucesso] = useState('');
 
   const [agendamentoParaExcluir, setAgendamentoParaExcluir] = useState(null);
+  const [agendamentoParaFaturar, setAgendamentoParaFaturar] = useState(null);
 
   const agendamentosFiltrados = useMemo(() => {
     const hoje = obterHojeInput();
@@ -88,7 +112,11 @@ export function Agendamentos({ onNavegar }) {
       if (filtroPeriodo === 'hoje' && dataLocal !== hoje) {
         return false;
       }
-      if (filtroPeriodo === 'data' && dataEspecifica && dataLocal !== dataEspecifica) {
+      if (
+        filtroPeriodo === 'data' &&
+        dataEspecifica &&
+        dataLocal !== dataEspecifica
+      ) {
         return false;
       }
 
@@ -124,13 +152,41 @@ export function Agendamentos({ onNavegar }) {
     };
   }, [agendamentosFiltrados]);
 
+  const servicoSelecionadoForm = useMemo(
+    () => servicos.find((s) => s.id === form.servico_id) || null,
+    [servicos, form.servico_id]
+  );
+
+  const previsaoBaixaForm = useMemo(() => {
+    if (
+      form.status === 'cancelado' ||
+      form.status === 'nao_compareceu' ||
+      (agendamentoEditando &&
+        agendamentoEditando.servico_id === form.servico_id &&
+        agendamentoEditando.status !== 'cancelado' &&
+        agendamentoEditando.status !== 'nao_compareceu')
+    ) {
+      return { possuiRegras: false, podeBaixar: true, itensPlanejados: [], erros: [] };
+    }
+    return planejarBaixaEstoqueServico(servicoSelecionadoForm, produtos);
+  }, [servicoSelecionadoForm, produtos, form.status, form.servico_id, agendamentoEditando]);
+
+  /** Atualiza um campo do formulário e limpa sua mensagem de erro individual. */
+  function atualizarCampo(campo, valor) {
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+    setErrosCampo((prev) => ({ ...prev, [campo]: undefined }));
+  }
+
+  /** Abre o modal para criação de um novo agendamento. */
   function abrirNovoAgendamento() {
     setAgendamentoEditando(null);
     setForm(criarFormInicial(clientes, servicos));
+    setErrosCampo({});
     setErroForm('');
     setModalAberto(true);
   }
 
+  /** Abre o modal preenchido para edição de um agendamento existente. */
   function abrirEdicao(agendamento) {
     setAgendamentoEditando(agendamento);
     setForm({
@@ -144,16 +200,20 @@ export function Agendamentos({ onNavegar }) {
       valor_previsto: Number(agendamento.valor_previsto || 0),
       observacoes: agendamento.observacoes || '',
     });
+    setErrosCampo({});
     setErroForm('');
     setModalAberto(true);
   }
 
+  /** Fecha o modal de agendamento limpando erros temporários. */
   function fecharModal() {
     setModalAberto(false);
     setAgendamentoEditando(null);
+    setErrosCampo({});
     setErroForm('');
   }
 
+  /** Atualiza o serviço selecionado preenchendo duração e valor sugeridos. */
   function handleTrocaServico(servicoId) {
     const servicoSelecionado = servicos.find((s) => s.id === servicoId);
     setForm((prev) => ({
@@ -166,63 +226,104 @@ export function Agendamentos({ onNavegar }) {
         ? Number(servicoSelecionado.preco || 0)
         : prev.valor_previsto,
     }));
+    setErrosCampo((prev) => ({ ...prev, servico_id: undefined }));
   }
 
+  /** Valida e salva o agendamento executando a baixa automática no estoque quando aplicável. */
   async function handleSalvar(event) {
     event.preventDefault();
 
-    if (!form.cliente_id) {
-      setErroForm('Selecione uma cliente para o agendamento.');
-      return;
-    }
-    if (!form.servico_id) {
-      setErroForm('Selecione um serviço para o agendamento.');
-      return;
-    }
-    if (!form.data || !form.horario) {
-      setErroForm('Informe a data e o horário do atendimento.');
+    const { valido, erros } = validarAgendamento(form);
+    if (!valido) {
+      setErrosCampo(erros);
+      setErroForm('Corrija os campos destacados antes de salvar o agendamento.');
       return;
     }
 
     const payload = {
       cliente_id: form.cliente_id,
       servico_id: form.servico_id,
-      profissional: form.profissional.trim() || null,
+      profissional: form.profissional.trim(),
       data_hora: combinarDataHorarioParaIso(form.data, form.horario),
-      duracao_minutos: Math.max(15, Math.floor(Number(form.duracao_minutos || 60))),
-      valor_previsto: Math.max(0, Number(form.valor_previsto || 0)),
-      status: form.status || 'agendado',
+      duracao_minutos: Math.floor(Number(form.duracao_minutos)),
+      valor_previsto: Number(form.valor_previsto || 0),
+      status: form.status,
       observacoes: form.observacoes.trim() || null,
     };
 
     try {
-      if (agendamentoEditando) {
-        await atualizarAgendamento(agendamentoEditando.id, payload);
+      const resultado = agendamentoEditando
+        ? await atualizarAgendamento(agendamentoEditando.id, payload)
+        : await criarAgendamento(payload);
+
+      const baixas = resultado?._baixasEstoque || [];
+      const estornos = resultado?._estornosEstoque || [];
+
+      if (baixas.length > 0) {
+        setMensagemSucesso(
+          `Agendamento salvo! Baixa automática no estoque: ${formatarResumoMovimentacao(baixas, '-')}.`
+        );
+      } else if (estornos.length > 0) {
+        setMensagemSucesso(
+          `Agendamento atualizado! Produtos estornados ao estoque: ${formatarResumoMovimentacao(estornos, '+')}.`
+        );
       } else {
-        await criarAgendamento(payload);
+        setMensagemSucesso('Agendamento salvo com sucesso.');
       }
+
       fecharModal();
     } catch (err) {
       setErroForm(err?.message || 'Não foi possível salvar o agendamento.');
     }
   }
 
+  /** Altera rapidamente o status de um agendamento direto da listagem. */
   async function handleAlterarStatusRapido(agendamento, novoStatus) {
     try {
-      await atualizarAgendamento(agendamento.id, { status: novoStatus });
+      const atualizado = await atualizarAgendamento(agendamento.id, {
+        status: novoStatus,
+      });
+      const baixas = atualizado?._baixasEstoque || [];
+      const estornos = atualizado?._estornosEstoque || [];
+
+      if (estornos.length > 0) {
+        setMensagemSucesso(
+          `Status alterado. Estoque estornado automaticamente: ${formatarResumoMovimentacao(estornos, '+')}.`
+        );
+      } else if (baixas.length > 0) {
+        setMensagemSucesso(
+          `Atendimento reativado! Baixa automática no estoque: ${formatarResumoMovimentacao(baixas, '-')}.`
+        );
+      }
     } catch {
       // Erro exibido no StatusBanner
     }
   }
 
+  /** Confirma a exclusão do agendamento e informa caso produtos tenham sido estornados. */
   async function handleConfirmarExclusao() {
     if (!agendamentoParaExcluir) return;
     try {
       await removerAgendamento(agendamentoParaExcluir.id);
       setAgendamentoParaExcluir(null);
+      setMensagemSucesso('Agendamento excluído com sucesso.');
     } catch {
       setAgendamentoParaExcluir(null);
     }
+  }
+
+  /** Atualiza a lista local após faturar um atendimento pelo modal de venda rápida. */
+  async function handleSucessoFaturamento(venda) {
+    if (venda?._baixasEstoque?.length > 0) {
+      setMensagemSucesso(
+        `Venda de ${formatarMoeda(venda.valor_total)} registrada! Baixa automática no estoque: ${formatarResumoMovimentacao(venda._baixasEstoque, '-')}.`
+      );
+    } else {
+      setMensagemSucesso(
+        `Venda de ${formatarMoeda(venda.valor_total)} registrada e atendimento concluído!`
+      );
+    }
+    await recarregar();
   }
 
   return (
@@ -264,8 +365,10 @@ export function Agendamentos({ onNavegar }) {
 
       <StatusBanner
         erro={erro}
+        sucesso={mensagemSucesso}
         onTentarNovamente={recarregar}
         onFecharErro={limparErro}
+        onFecharSucesso={() => setMensagemSucesso('')}
       />
 
       {!carregando && (clientes.length === 0 || servicos.length === 0) ? (
@@ -432,6 +535,10 @@ export function Agendamentos({ onNavegar }) {
               extrairDataLocalInput(agendamento.data_hora)
             );
             const horaTexto = formatarHora(agendamento.data_hora);
+            const podeFaturar =
+              agendamento.status !== 'concluido' &&
+              agendamento.status !== 'cancelado' &&
+              agendamento.status !== 'nao_compareceu';
 
             return (
               <article
@@ -504,6 +611,16 @@ export function Agendamentos({ onNavegar }) {
                   </select>
 
                   <div className="flex items-center gap-2">
+                    {podeFaturar ? (
+                      <button
+                        type="button"
+                        onClick={() => setAgendamentoParaFaturar(agendamento)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-salon-gold/50 bg-salon-gold/15 px-2.5 py-1.5 text-xs font-semibold text-salon-gold-light transition hover:bg-salon-gold/25"
+                      >
+                        <IconDollar className="h-3.5 w-3.5" />
+                        Faturar
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => abrirEdicao(agendamento)}
@@ -534,9 +651,12 @@ export function Agendamentos({ onNavegar }) {
         subtitulo="Informe cliente, serviço, data, horário, profissional e status"
         onFechar={fecharModal}
       >
-        <form onSubmit={handleSalvar} className="space-y-4">
+        <form noValidate onSubmit={handleSalvar} className="space-y-4">
           {erroForm ? (
-            <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+            >
               {erroForm}
             </p>
           ) : null}
@@ -546,12 +666,13 @@ export function Agendamentos({ onNavegar }) {
               Cliente *
             </label>
             <select
-              required
               value={form.cliente_id}
               onChange={(event) =>
-                setForm((prev) => ({ ...prev, cliente_id: event.target.value }))
+                atualizarCampo('cliente_id', event.target.value)
               }
-              className={INPUT_CLASSE}
+              className={`${INPUT_CLASSE} ${
+                errosCampo.cliente_id ? 'border-rose-500' : ''
+              }`}
             >
               <option value="">Selecione uma cliente...</option>
               {clientes.map((cli) => (
@@ -561,6 +682,11 @@ export function Agendamentos({ onNavegar }) {
                 </option>
               ))}
             </select>
+            {errosCampo.cliente_id ? (
+              <p className="mt-1 text-xs text-rose-300">
+                {errosCampo.cliente_id}
+              </p>
+            ) : null}
           </div>
 
           <div>
@@ -568,10 +694,11 @@ export function Agendamentos({ onNavegar }) {
               Serviço *
             </label>
             <select
-              required
               value={form.servico_id}
               onChange={(event) => handleTrocaServico(event.target.value)}
-              className={INPUT_CLASSE}
+              className={`${INPUT_CLASSE} ${
+                errosCampo.servico_id ? 'border-rose-500' : ''
+              }`}
             >
               <option value="">Selecione um serviço...</option>
               {servicos.map((srv) => (
@@ -581,7 +708,38 @@ export function Agendamentos({ onNavegar }) {
                 </option>
               ))}
             </select>
+            {errosCampo.servico_id ? (
+              <p className="mt-1 text-xs text-rose-300">
+                {errosCampo.servico_id}
+              </p>
+            ) : null}
           </div>
+
+          {previsaoBaixaForm.possuiRegras ? (
+            <div className="rounded-xl border border-salon-border bg-salon-black/60 p-3.5 text-xs">
+              <p className="font-semibold uppercase tracking-wider text-salon-gold">
+                Baixa Automática de Estoque
+              </p>
+              {previsaoBaixaForm.podeBaixar ? (
+                <ul className="mt-1.5 space-y-1 text-salon-ivory/90">
+                  {previsaoBaixaForm.itensPlanejados.map((item) => (
+                    <li key={item.produtoId}>
+                      • {item.nome}:{' '}
+                      <span className="font-semibold text-salon-gold-light">
+                        -{item.quantidadeBaixada} {item.unidade}
+                      </span>{' '}
+                      (disponível: {item.quantidadeAnterior} &rarr;{' '}
+                      {item.novaQuantidade} {item.unidade})
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-rose-300">
+                  {previsaoBaixaForm.erros.join(' ')}
+                </p>
+              )}
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -590,13 +748,15 @@ export function Agendamentos({ onNavegar }) {
               </label>
               <input
                 type="date"
-                required
                 value={form.data}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, data: event.target.value }))
-                }
-                className={INPUT_CLASSE}
+                onChange={(event) => atualizarCampo('data', event.target.value)}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.data ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.data ? (
+                <p className="mt-1 text-xs text-rose-300">{errosCampo.data}</p>
+              ) : null}
             </div>
 
             <div>
@@ -605,39 +765,49 @@ export function Agendamentos({ onNavegar }) {
               </label>
               <input
                 type="time"
-                required
                 value={form.horario}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, horario: event.target.value }))
+                  atualizarCampo('horario', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.horario ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.horario ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.horario}
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-salon-gold-light">
-                Profissional
+                Profissional *
               </label>
               <input
                 type="text"
                 list="profissionais-salon"
                 value={form.profissional}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    profissional: event.target.value,
-                  }))
+                  atualizarCampo('profissional', event.target.value)
                 }
                 placeholder="Nome da profissional"
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.profissional ? 'border-rose-500' : ''
+                }`}
               />
               <datalist id="profissionais-salon">
                 {PROFISSIONAIS_SUGERIDOS.map((prof) => (
                   <option key={prof} value={prof} />
                 ))}
               </datalist>
+              {errosCampo.profissional ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.profissional}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -647,9 +817,11 @@ export function Agendamentos({ onNavegar }) {
               <select
                 value={form.status}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, status: event.target.value }))
+                  atualizarCampo('status', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.status ? 'border-rose-500' : ''
+                }`}
               >
                 {STATUS_AGENDAMENTO.map((st) => (
                   <option key={st.valor} value={st.valor}>
@@ -657,13 +829,18 @@ export function Agendamentos({ onNavegar }) {
                   </option>
                 ))}
               </select>
+              {errosCampo.status ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.status}
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-salon-gold-light">
-                Duração (min)
+                Duração (min) *
               </label>
               <input
                 type="number"
@@ -671,13 +848,17 @@ export function Agendamentos({ onNavegar }) {
                 step="5"
                 value={form.duracao_minutos}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    duracao_minutos: event.target.value,
-                  }))
+                  atualizarCampo('duracao_minutos', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.duracao_minutos ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.duracao_minutos ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.duracao_minutos}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -690,13 +871,17 @@ export function Agendamentos({ onNavegar }) {
                 step="0.01"
                 value={form.valor_previsto}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    valor_previsto: event.target.value,
-                  }))
+                  atualizarCampo('valor_previsto', event.target.value)
                 }
-                className={INPUT_CLASSE}
+                className={`${INPUT_CLASSE} ${
+                  errosCampo.valor_previsto ? 'border-rose-500' : ''
+                }`}
               />
+              {errosCampo.valor_previsto ? (
+                <p className="mt-1 text-xs text-rose-300">
+                  {errosCampo.valor_previsto}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -708,10 +893,7 @@ export function Agendamentos({ onNavegar }) {
               rows={2}
               value={form.observacoes}
               onChange={(event) =>
-                setForm((prev) => ({
-                  ...prev,
-                  observacoes: event.target.value,
-                }))
+                atualizarCampo('observacoes', event.target.value)
               }
               placeholder="Detalhes do procedimento ou fórmula..."
               className={INPUT_CLASSE}
@@ -741,6 +923,25 @@ export function Agendamentos({ onNavegar }) {
           </div>
         </form>
       </ModalDialog>
+
+      <VendaRapidaModal
+        aberto={Boolean(agendamentoParaFaturar)}
+        agendamentoInicial={agendamentoParaFaturar}
+        clientesExternos={clientes}
+        servicosExternos={servicos}
+        produtosExternos={produtos}
+        onFechar={() => setAgendamentoParaFaturar(null)}
+        onSucesso={async (venda) => {
+          if (!agendamentoParaFaturar) return;
+          if (venda) {
+            await handleSucessoFaturamento(venda);
+          } else {
+            await faturarAgendamento({
+              agendamento_id: agendamentoParaFaturar.id,
+            });
+          }
+        }}
+      />
 
       <ConfirmDialog
         aberto={Boolean(agendamentoParaExcluir)}

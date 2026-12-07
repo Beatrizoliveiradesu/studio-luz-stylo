@@ -1,3 +1,6 @@
+/**
+ * Wrapper base compartilhado pelos ícones SVG do sistema.
+ */
 function SvgBase({ children, className = 'h-5 w-5', ...props }) {
   return (
     <svg
@@ -16,6 +19,7 @@ function SvgBase({ children, className = 'h-5 w-5', ...props }) {
   );
 }
 
+/** Ícone de cifrão para indicadores financeiros e faturamento. */
 export function IconDollar({ className }) {
   return (
     <SvgBase className={className}>
@@ -25,6 +29,7 @@ export function IconDollar({ className }) {
   );
 }
 
+/** Ícone de tesoura para serviços e agendamentos do salão. */
 export function IconScissors({ className }) {
   return (
     <SvgBase className={className}>
@@ -37,6 +42,7 @@ export function IconScissors({ className }) {
   );
 }
 
+/** Ícone de alerta para avisos de estoque baixo. */
 export function IconAlertTriangle({ className }) {
   return (
     <SvgBase className={className}>
@@ -47,6 +53,7 @@ export function IconAlertTriangle({ className }) {
   );
 }
 
+/** Ícone de clientes cadastradas. */
 export function IconUsers({ className }) {
   return (
     <SvgBase className={className}>
@@ -58,6 +65,7 @@ export function IconUsers({ className }) {
   );
 }
 
+/** Ícone de atualização de dados. */
 export function IconRefresh({ className }) {
   return (
     <SvgBase className={className}>
@@ -69,6 +77,7 @@ export function IconRefresh({ className }) {
   );
 }
 
+/** Ícone de relógio para horários dos atendimentos. */
 export function IconClock({ className }) {
   return (
     <SvgBase className={className}>
@@ -78,6 +87,7 @@ export function IconClock({ className }) {
   );
 }
 
+/** Ícone de caixa para produtos do estoque. */
 export function IconPackage({ className }) {
   return (
     <SvgBase className={className}>
@@ -89,6 +99,7 @@ export function IconPackage({ className }) {
   );
 }
 
+/** Ícone de brilho representando a identidade do Studio Luz & Stylo. */
 export function IconSparkles({ className }) {
   return (
     <SvgBase className={className}>
@@ -97,6 +108,7 @@ export function IconSparkles({ className }) {
   );
 }
 
+/** Ícone de adição para criação de registros e incremento de estoque. */
 export function IconPlus({ className }) {
   return (
     <SvgBase className={className}>
@@ -106,6 +118,7 @@ export function IconPlus({ className }) {
   );
 }
 
+/** Ícone de subtração para decremento de saldo em estoque. */
 export function IconMinus({ className }) {
   return (
     <SvgBase className={className}>
@@ -114,6 +127,7 @@ export function IconMinus({ className }) {
   );
 }
 
+/** Ícone de lápis para edição de registros. */
 export function IconPencil({ className }) {
   return (
     <SvgBase className={className}>
@@ -123,6 +137,7 @@ export function IconPencil({ className }) {
   );
 }
 
+/** Ícone de lixeira para exclusão de registros. */
 export function IconTrash({ className }) {
   return (
     <SvgBase className={className}>
@@ -133,6 +148,7 @@ export function IconTrash({ className }) {
   );
 }
 
+/** Ícone de lupa para campos de pesquisa. */
 export function IconSearch({ className }) {
   return (
     <SvgBase className={className}>
@@ -142,6 +158,7 @@ export function IconSearch({ className }) {
   );
 }
 
+/** Ícone de fechar janelas e modais. */
 export function IconX({ className }) {
   return (
     <SvgBase className={className}>
@@ -151,6 +168,7 @@ export function IconX({ className }) {
   );
 }
 
+/** Ícone de calendário para datas de visita e agenda. */
 export function IconCalendar({ className }) {
   return (
     <SvgBase className={className}>
@@ -162,6 +180,7 @@ export function IconCalendar({ className }) {
   );
 }
 
+/** Ícone de telefone para contato das clientes. */
 export function IconPhone({ className }) {
   return (
     <SvgBase className={className}>

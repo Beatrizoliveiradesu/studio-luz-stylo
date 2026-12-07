@@ -13,6 +13,7 @@ export function useDashboard() {
   useEffect(() => {
     let ativo = true;
 
+    /** Busca os dados consolidados do Dashboard de forma assíncrona. */
     async function carregar() {
       try {
         const resultado = await buscarDadosDashboard();
@@ -40,6 +41,7 @@ export function useDashboard() {
     };
   }, [refreshToken]);
 
+  /** Força nova consulta dos indicadores do Dashboard. */
   const recarregar = useCallback(() => {
     setCarregando(true);
     setErro(null);

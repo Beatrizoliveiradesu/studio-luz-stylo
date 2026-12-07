@@ -15,6 +15,7 @@ export function useCrudResource(repository, { filtros = {} } = {}) {
   useEffect(() => {
     let ativo = true;
 
+    /** Carrega a lista inicial ou atualizada de registros do repositório. */
     async function carregar() {
       try {
         const filtrosAtivos = JSON.parse(filtrosSerializados);
@@ -41,16 +42,19 @@ export function useCrudResource(repository, { filtros = {} } = {}) {
     };
   }, [repository, filtrosSerializados, refreshToken]);
 
+  /** Dispara uma nova listagem dos registros no repositório. */
   const recarregar = useCallback(() => {
     setCarregando(true);
     setErro(null);
     setRefreshToken((anterior) => anterior + 1);
   }, []);
 
+  /** Limpa o erro atualmente exibido pelo hook. */
   const limparErro = useCallback(() => {
     setErro(null);
   }, []);
 
+  /** Cria um novo registro e adiciona o resultado à lista local. */
   const criar = useCallback(
     async (dados) => {
       setSalvando(true);
@@ -69,6 +73,7 @@ export function useCrudResource(repository, { filtros = {} } = {}) {
     [repository]
   );
 
+  /** Atualiza um registro existente e sincroniza a lista local. */
   const atualizar = useCallback(
     async (id, alteracoes) => {
       setSalvando(true);
@@ -89,6 +94,7 @@ export function useCrudResource(repository, { filtros = {} } = {}) {
     [repository]
   );
 
+  /** Exclui um registro pelo identificador e remove da lista local. */
   const remover = useCallback(
     async (id) => {
       setSalvando(true);

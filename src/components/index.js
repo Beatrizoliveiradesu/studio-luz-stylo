@@ -6,6 +6,7 @@ export { ModalDialog } from './ModalDialog';
 export { ConfirmDialog } from './ConfirmDialog';
 export { StatusBanner } from './StatusBanner';
 export { EmptyState } from './EmptyState';
+export { VendaRapidaModal } from './VendaRapidaModal';
 export {
   IconDollar,
   IconScissors,

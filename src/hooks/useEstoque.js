@@ -12,6 +12,7 @@ export function useEstoque() {
     filtros: FILTROS_ATIVOS,
   });
 
+  /** Incrementa ou decrementa rapidamente o saldo atual de um produto. */
   const ajustarQuantidade = useCallback(
     async (produto, delta) => {
       const novaQuantidade = Math.max(

@@ -16,3 +16,9 @@ export {
 } from './database';
 
 export { buscarDadosDashboard } from './dashboardService';
+
+export {
+  obterRegrasConsumoPorServico,
+  planejarBaixaEstoqueServico,
+  obterBaixasRegistradasAgendamento,
+} from './estoqueConsumoService';

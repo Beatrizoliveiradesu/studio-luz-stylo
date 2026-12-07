@@ -15,6 +15,7 @@ export function ModalDialog({
   useEffect(() => {
     if (!aberto) return undefined;
 
+    /** Fecha o modal quando a usuária pressiona a tecla Escape. */
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         onFechar();
