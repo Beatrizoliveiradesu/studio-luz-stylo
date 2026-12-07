@@ -1,11 +1,13 @@
 import { demoStore } from './demoStore.js';
 import {
+  baixarEstoque,
   estornarBaixasEstoque,
   executarBaixaEstoqueServico,
   obterBaixasRegistradasAgendamento,
   salvarBaixasRegistradasAgendamento,
   statusConsomeEstoque,
 } from './estoqueConsumoService.js';
+import { calcularTotalVenda } from './vendasCalculos.js';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient.js';
 import { SERVICOS_INICIAIS_PADRAO } from '../constants/salon.js';
 import { obterHojeInput } from '../utils/formatters.js';
@@ -279,7 +281,31 @@ export const agendamentosService = {
 
     // Caso 2: Mudança de serviço em agendamento ativo ou reativação de agendamento cancelado
     if (consomeAgora && (mudouServico || !statusConsomeEstoque(anterior.status))) {
-      let baixasRealizadas;
+      const [novoServico, produtosAtivos] = await Promise.all([
+        servicosService.buscarPorId(novoServicoId),
+        produtosEstoqueService.listar({ filtros: { ativo: true } }),
+      ]);
+
+      // Valida a nova baixa sobre o saldo já considerando o estorno do serviço anterior antes de alterar o banco
+      const mapaEstorno = new Map();
+      for (const item of baixasAnteriores) {
+        mapaEstorno.set(
+          item.produtoId,
+          (mapaEstorno.get(item.produtoId) || 0) + Number(item.quantidadeBaixada || 0)
+        );
+      }
+      const produtosSimulados = produtosAtivos.map((produto) => ({
+        ...produto,
+        quantidade_atual:
+          Number(produto.quantidade_atual || 0) +
+          (mapaEstorno.get(produto.id) || 0),
+      }));
+
+      const { baixas: baixasPlanejadas } = baixarEstoque(
+        produtosSimulados,
+        novoServico
+      );
+
       if (baixasAnteriores.length > 0) {
         estornosRealizados = await estornarBaixasEstoque({
           baixas: baixasAnteriores,
@@ -287,37 +313,28 @@ export const agendamentosService = {
         });
       }
 
+      const baixasRealizadas = await executarBaixaEstoqueServico({
+        servico: novoServico,
+        produtosEstoqueService,
+      });
+
       try {
-        const novoServico = await servicosService.buscarPorId(novoServicoId);
-        baixasRealizadas = await executarBaixaEstoqueServico({
-          servico: novoServico,
-          produtosEstoqueService,
-        });
+        const atualizado = await agendamentosBase.atualizar(id, alteracoes);
+        salvarBaixasRegistradasAgendamento(id, baixasRealizadas);
+        return {
+          ...atualizado,
+          _baixasEstoque: baixasRealizadas.length > 0 ? baixasRealizadas : baixasPlanejadas,
+          _estornosEstoque: estornosRealizados,
+        };
       } catch (err) {
-        // Restaura a baixa anterior caso o novo serviço não tenha estoque disponível
-        if (baixasAnteriores.length > 0) {
-          for (const item of baixasAnteriores) {
-            const atual = await produtosEstoqueService.buscarPorId(
-              item.produtoId
-            );
-            await produtosEstoqueService.atualizar(item.produtoId, {
-              quantidade_atual: Math.max(
-                0,
-                Number(atual.quantidade_atual || 0) - item.quantidadeBaixada
-              ),
-            });
-          }
+        if (baixasRealizadas.length > 0) {
+          await estornarBaixasEstoque({
+            baixas: baixasRealizadas,
+            produtosEstoqueService,
+          });
         }
         throw err;
       }
-
-      const atualizado = await agendamentosBase.atualizar(id, alteracoes);
-      salvarBaixasRegistradasAgendamento(id, baixasRealizadas);
-      return {
-        ...atualizado,
-        _baixasEstoque: baixasRealizadas,
-        _estornosEstoque: estornosRealizados,
-      };
     }
 
     return agendamentosBase.atualizar(id, alteracoes);
@@ -356,11 +373,21 @@ export const vendasService = {
     cliente_id = null,
     agendamento_id = null,
     servico_id,
+    quantidade = 1,
     valor_unitario,
     desconto = 0,
     forma_pagamento = 'pix',
     observacoes = null,
   }) {
+    const valorUnitarioNum = Number(valor_unitario ?? 0);
+    const descontoNum = Number(desconto ?? 0);
+    const quantidadeNum = Number(quantidade ?? 1);
+    const valorTotal = calcularTotalVenda({
+      valor_unitario: valorUnitarioNum,
+      quantidade: quantidadeNum,
+      desconto: descontoNum,
+    });
+
     const servico = await servicosService.buscarPorId(servico_id);
     const baixasExistentes = agendamento_id
       ? obterBaixasRegistradasAgendamento(agendamento_id)
@@ -374,10 +401,6 @@ export const vendasService = {
       });
     }
 
-    const valorUnitarioNum = Math.max(0, Number(valor_unitario || 0));
-    const descontoNum = Math.max(0, Math.min(valorUnitarioNum, Number(desconto || 0)));
-    const valorTotal = Math.max(0, valorUnitarioNum - descontoNum);
-
     try {
       const vendaCriada = await vendasBase.criar({
         cliente_id: cliente_id || null,
@@ -385,7 +408,7 @@ export const vendasService = {
         servico_id,
         tipo_item: 'servico',
         descricao: servico.nome,
-        quantidade: 1,
+        quantidade: quantidadeNum,
         valor_unitario: valorUnitarioNum,
         desconto: descontoNum,
         valor_total: valorTotal,

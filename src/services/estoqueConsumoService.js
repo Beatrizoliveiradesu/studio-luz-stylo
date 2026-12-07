@@ -46,6 +46,55 @@ function salvarMapaBaixas(mapa) {
 }
 
 /**
+ * Verifica se um produto ativo atingiu ou ficou abaixo do seu estoque mínimo.
+ */
+export function estaComEstoqueBaixo(produto) {
+  if (!produto || typeof produto !== 'object') return false;
+  if (produto.ativo === false) return false;
+
+  const quantidadeAtual = Number(produto.quantidade_atual ?? 0);
+  const estoqueMinimo = Number(produto.estoque_minimo ?? 0);
+
+  if (!Number.isFinite(quantidadeAtual) || !Number.isFinite(estoqueMinimo)) {
+    return false;
+  }
+
+  return quantidadeAtual <= estoqueMinimo;
+}
+
+/**
+ * Filtra os produtos ativos com estoque baixo ou esgotado e ordena por criticidade.
+ * Produtos esgotados (saldo 0) e com maior déficit aparecem primeiro.
+ */
+export function verificarEstoqueBaixo(produtos = []) {
+  if (!Array.isArray(produtos)) {
+    throw new Error('A lista de produtos deve ser um array válido.');
+  }
+
+  return produtos
+    .filter((produto) => estaComEstoqueBaixo(produto))
+    .sort((a, b) => {
+      const qtdA = Number(a.quantidade_atual ?? 0);
+      const qtdB = Number(b.quantidade_atual ?? 0);
+      const minA = Number(a.estoque_minimo ?? 0);
+      const minB = Number(b.estoque_minimo ?? 0);
+
+      // Produtos esgotados (0) têm prioridade máxima de reposição
+      if ((qtdA === 0) !== (qtdB === 0)) {
+        return qtdA === 0 ? -1 : 1;
+      }
+
+      const deficitA = qtdA - minA;
+      const deficitB = qtdB - minB;
+      if (deficitA !== deficitB) {
+        return deficitA - deficitB;
+      }
+
+      return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+    });
+}
+
+/**
  * Retorna os itens de estoque vinculados a um agendamento já baixado.
  */
 export function obterBaixasRegistradasAgendamento(agendamentoId) {
@@ -106,24 +155,148 @@ export function obterRegrasConsumoPorServico(servico) {
 }
 
 /**
- * Seleciona o produto mais adequado no estoque para uma categoria requerida.
+ * Seleciona o produto mais adequado no estoque para uma categoria requerida,
+ * priorizando correspondência exata de categoria antes de fallback pelo nome.
  */
 function selecionarProdutoPorCategoria(categoria, produtosAtivos) {
   const categoriaAlvo = normalizarTexto(categoria);
 
-  const candidatos = produtosAtivos.filter((produto) => {
-    if (produto.ativo === false) return false;
-    const catProd = normalizarTexto(produto.categoria);
-    const nomeProd = normalizarTexto(produto.nome);
-    return catProd === categoriaAlvo || nomeProd.includes(categoriaAlvo);
-  });
+  const ativos = produtosAtivos.filter((produto) => produto?.ativo !== false);
+
+  // Prioridade 1: produtos cuja categoria corresponde exatamente à solicitada
+  const exatos = ativos.filter(
+    (produto) => normalizarTexto(produto.categoria) === categoriaAlvo
+  );
+
+  // Prioridade 2: fallback pelo nome apenas se não houver categoria exata cadastrada
+  const candidatos =
+    exatos.length > 0
+      ? exatos
+      : ativos.filter((produto) =>
+          normalizarTexto(produto.nome).includes(categoriaAlvo)
+        );
 
   if (candidatos.length === 0) return null;
 
-  // Prioriza o item com maior saldo disponível para evitar falso bloqueio se outra marca estiver zerada
   return [...candidatos].sort(
     (a, b) => Number(b.quantidade_atual || 0) - Number(a.quantidade_atual || 0)
   )[0];
+}
+
+/**
+ * Resolve uma origem (serviço, item único ou lista de itens) em solicitações de baixa.
+ */
+function resolverSolicitacoesBaixa(origem) {
+  if (typeof origem === 'string') {
+    return obterRegrasConsumoPorServico(origem);
+  }
+
+  if (Array.isArray(origem)) {
+    return origem;
+  }
+
+  if (origem && typeof origem === 'object') {
+    if (
+      'produtoId' in origem ||
+      ('id' in origem && !('nome' in origem)) ||
+      ('categoria' in origem && ('quantidade' in origem || !('nome' in origem)))
+    ) {
+      return [origem];
+    }
+
+    if ('nome' in origem) {
+      return obterRegrasConsumoPorServico(origem);
+    }
+  }
+
+  throw new Error('Origem inválida para baixa automática de estoque.');
+}
+
+/**
+ * Realiza a baixa de estoque de forma pura e atômica sobre uma lista de produtos.
+ * Aceita o nome/objeto de um serviço ou itens explícitos ({ produtoId, categoria, quantidade }).
+ * Retorna os produtos atualizados, o detalhe das baixas e os alertas de estoque baixo.
+ */
+export function baixarEstoque(produtos, origem) {
+  if (!Array.isArray(produtos)) {
+    throw new Error('A lista de produtos para baixa deve ser um array válido.');
+  }
+
+  const solicitacoes = resolverSolicitacoesBaixa(origem);
+  const copiaProdutos = produtos.map((produto) => ({ ...produto }));
+  const baixas = [];
+
+  for (const solicitacao of solicitacoes) {
+    const quantidade = Number(solicitacao?.quantidade ?? 1);
+    if (
+      !Number.isFinite(quantidade) ||
+      !Number.isInteger(quantidade) ||
+      quantidade <= 0
+    ) {
+      throw new Error(
+        'A quantidade informada para baixa de estoque deve ser um inteiro positivo.'
+      );
+    }
+
+    let produtoAlvo;
+
+    if (solicitacao.produtoId || solicitacao.id) {
+      const alvoId = solicitacao.produtoId || solicitacao.id;
+      produtoAlvo = copiaProdutos.find(
+        (p) => p.id === alvoId && p.ativo !== false
+      );
+      if (!produtoAlvo) {
+        throw new Error(
+          `Produto "${alvoId}" não encontrado ou inativo no estoque.`
+        );
+      }
+    } else if (solicitacao.categoria) {
+      produtoAlvo = selecionarProdutoPorCategoria(
+        solicitacao.categoria,
+        copiaProdutos
+      );
+      if (!produtoAlvo) {
+        throw new Error(
+          `Nenhum produto ativo encontrado na categoria "${solicitacao.categoria}" para dar baixa automática.`
+        );
+      }
+    } else {
+      throw new Error(
+        'Informe produtoId ou categoria para realizar a baixa de estoque.'
+      );
+    }
+
+    const disponivel = Number(produtoAlvo.quantidade_atual ?? 0);
+    if (!Number.isFinite(disponivel) || disponivel < quantidade) {
+      const etiquetaCategoria =
+        produtoAlvo.categoria || solicitacao.categoria || 'Estoque';
+      throw new Error(
+        `Estoque insuficiente para "${produtoAlvo.nome}" (${etiquetaCategoria}): disponível ${disponivel} ${produtoAlvo.unidade || 'un'}, necessário ${quantidade}.`
+      );
+    }
+
+    const novaQuantidade = disponivel - quantidade;
+    produtoAlvo.quantidade_atual = novaQuantidade;
+
+    const estoqueMinimo = Number(produtoAlvo.estoque_minimo ?? 0);
+    baixas.push({
+      produtoId: produtoAlvo.id,
+      nome: produtoAlvo.nome,
+      categoria: produtoAlvo.categoria || solicitacao.categoria || 'Outros',
+      unidade: produtoAlvo.unidade || 'un',
+      quantidadeBaixada: quantidade,
+      quantidadeAnterior: disponivel,
+      novaQuantidade,
+      estoqueMinimo,
+      atingiuEstoqueBaixo: novaQuantidade <= estoqueMinimo,
+    });
+  }
+
+  return {
+    produtosAtualizados: copiaProdutos,
+    baixas,
+    alertasEstoqueBaixo: verificarEstoqueBaixo(copiaProdutos),
+  };
 }
 
 /**
@@ -131,50 +304,31 @@ function selecionarProdutoPorCategoria(categoria, produtosAtivos) {
  */
 export function planejarBaixaEstoqueServico(servico, produtosAtivos = []) {
   const regras = obterRegrasConsumoPorServico(servico);
-  const itensPlanejados = [];
-  const erros = [];
-
-  for (const regra of regras) {
-    const produto = selecionarProdutoPorCategoria(
-      regra.categoria,
-      produtosAtivos
-    );
-
-    if (!produto) {
-      erros.push(
-        `Nenhum produto ativo encontrado na categoria "${regra.categoria}" para dar baixa automática.`
-      );
-      continue;
-    }
-
-    const disponivel = Number(produto.quantidade_atual || 0);
-    if (disponivel < regra.quantidade) {
-      erros.push(
-        `Estoque insuficiente para "${produto.nome}" (${regra.categoria}): disponível ${disponivel} ${produto.unidade || 'un'}, necessário ${regra.quantidade}.`
-      );
-      continue;
-    }
-
-    const novaQuantidade = disponivel - regra.quantidade;
-    itensPlanejados.push({
-      produtoId: produto.id,
-      nome: produto.nome,
-      categoria: produto.categoria || regra.categoria,
-      unidade: produto.unidade || 'un',
-      quantidadeBaixada: regra.quantidade,
-      quantidadeAnterior: disponivel,
-      novaQuantidade,
-      estoqueMinimo: Number(produto.estoque_minimo || 0),
-      atingiuEstoqueBaixo: novaQuantidade <= Number(produto.estoque_minimo || 0),
-    });
+  if (regras.length === 0) {
+    return {
+      possuiRegras: false,
+      podeBaixar: true,
+      itensPlanejados: [],
+      erros: [],
+    };
   }
 
-  return {
-    possuiRegras: regras.length > 0,
-    podeBaixar: erros.length === 0,
-    itensPlanejados,
-    erros,
-  };
+  try {
+    const resultado = baixarEstoque(produtosAtivos, regras);
+    return {
+      possuiRegras: true,
+      podeBaixar: true,
+      itensPlanejados: resultado.baixas,
+      erros: [],
+    };
+  } catch (err) {
+    return {
+      possuiRegras: true,
+      podeBaixar: false,
+      itensPlanejados: [],
+      erros: [err?.message || 'Erro ao validar baixa de estoque.'],
+    };
+  }
 }
 
 /**
@@ -188,18 +342,14 @@ export async function executarBaixaEstoqueServico({
     filtros: { ativo: true },
   });
 
-  const plano = planejarBaixaEstoqueServico(servico, produtosAtivos);
-  if (!plano.podeBaixar) {
-    throw new Error(plano.erros.join(' '));
-  }
-
-  if (plano.itensPlanejados.length === 0) {
+  const { baixas } = baixarEstoque(produtosAtivos, servico);
+  if (baixas.length === 0) {
     return [];
   }
 
   const baixasEfetuadas = [];
   try {
-    for (const item of plano.itensPlanejados) {
+    for (const item of baixas) {
       await produtosEstoqueService.atualizar(item.produtoId, {
         quantidade_atual: item.novaQuantidade,
       });

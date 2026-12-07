@@ -15,6 +15,7 @@ import {
 } from '../components';
 import { CATEGORIAS_ESTOQUE, UNIDADES_ESTOQUE } from '../constants/salon';
 import { useEstoque } from '../hooks';
+import { estaComEstoqueBaixo, verificarEstoqueBaixo } from '../services';
 import { formatarMoeda } from '../utils/formatters';
 import { validarProdutoEstoque } from '../utils/validators';
 
@@ -64,9 +65,7 @@ export function Estoque() {
   const [produtoParaExcluir, setProdutoParaExcluir] = useState(null);
 
   const resumo = useMemo(() => {
-    const baixo = produtos.filter(
-      (p) => Number(p.quantidade_atual) <= Number(p.estoque_minimo)
-    );
+    const baixo = verificarEstoqueBaixo(produtos);
     const esgotados = produtos.filter((p) => Number(p.quantidade_atual) === 0);
     return {
       total: produtos.length,
@@ -87,10 +86,7 @@ export function Estoque() {
         return false;
       }
 
-      if (
-        somenteBaixo &&
-        Number(produto.quantidade_atual) > Number(produto.estoque_minimo)
-      ) {
+      if (somenteBaixo && !estaComEstoqueBaixo(produto)) {
         return false;
       }
 
@@ -391,7 +387,7 @@ export function Estoque() {
             const qtd = Number(produto.quantidade_atual || 0);
             const min = Number(produto.estoque_minimo || 0);
             const esgotado = qtd === 0;
-            const estoqueBaixo = qtd <= min;
+            const estoqueBaixo = estaComEstoqueBaixo(produto);
 
             const statusBadge = esgotado
               ? {

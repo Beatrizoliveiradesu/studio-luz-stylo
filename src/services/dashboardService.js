@@ -1,7 +1,8 @@
-import { TABELAS } from './database';
-import { demoStore } from './demoStore';
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
-import { obterIntervaloDiaLocal } from '../utils/formatters';
+import { TABELAS } from './database.js';
+import { demoStore } from './demoStore.js';
+import { verificarEstoqueBaixo } from './estoqueConsumoService.js';
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient.js';
+import { obterIntervaloDiaLocal } from '../utils/formatters.js';
 
 /**
  * Consolida os indicadores financeiros, serviços do dia e alertas de estoque baixo.
@@ -34,17 +35,7 @@ function resumirDadosDashboard({
     (item) => item.status === 'concluido'
   );
 
-  const produtosEstoqueBaixo = produtosAtivos
-    .filter(
-      (produto) =>
-        Number(produto.quantidade_atual) <= Number(produto.estoque_minimo)
-    )
-    .sort(
-      (a, b) =>
-        a.quantidade_atual -
-        a.estoque_minimo -
-        (b.quantidade_atual - b.estoque_minimo)
-    );
+  const produtosEstoqueBaixo = verificarEstoqueBaixo(produtosAtivos);
 
   return {
     modoDemo,

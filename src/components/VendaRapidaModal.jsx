@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FORMAS_PAGAMENTO } from '../constants/salon';
 import {
+  calcularTotalVenda,
   clientesService,
   obterBaixasRegistradasAgendamento,
   planejarBaixaEstoqueServico,
@@ -135,10 +136,17 @@ export function VendaRapidaModal({
     [servicoSelecionado, produtos]
   );
 
-  const valorLiquido = Math.max(
-    0,
-    Number(form.valor_unitario || 0) - Number(form.desconto || 0)
-  );
+  const valorLiquido = useMemo(() => {
+    try {
+      return calcularTotalVenda({
+        valor_unitario: form.valor_unitario === '' ? 0 : form.valor_unitario,
+        quantidade: 1,
+        desconto: form.desconto === '' ? 0 : form.desconto,
+      });
+    } catch {
+      return 0;
+    }
+  }, [form.valor_unitario, form.desconto]);
 
   /** Atualiza o serviço escolhido e preenche o valor padrão cadastrado. */
   function handleTrocaServico(servicoId) {

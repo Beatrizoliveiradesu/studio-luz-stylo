@@ -2,7 +2,7 @@ export {
   supabase,
   isSupabaseConfigured,
   getSupabaseClient,
-} from './supabaseClient';
+} from './supabaseClient.js';
 
 export {
   TABELAS,
@@ -13,12 +13,17 @@ export {
   produtosEstoqueService,
   agendamentosService,
   vendasService,
-} from './database';
+} from './database.js';
 
-export { buscarDadosDashboard } from './dashboardService';
+export { buscarDadosDashboard } from './dashboardService.js';
 
 export {
   obterRegrasConsumoPorServico,
   planejarBaixaEstoqueServico,
   obterBaixasRegistradasAgendamento,
-} from './estoqueConsumoService';
+  baixarEstoque,
+  verificarEstoqueBaixo,
+  estaComEstoqueBaixo,
+} from './estoqueConsumoService.js';
+
+export { calcularTotalVenda } from './vendasCalculos.js';
