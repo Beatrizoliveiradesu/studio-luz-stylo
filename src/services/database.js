@@ -1,4 +1,6 @@
-import { getSupabaseClient } from './supabaseClient';
+import { demoStore } from './demoStore';
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import { SERVICOS_INICIAIS_PADRAO } from '../constants/salon';
 
 /** Nomes oficiais das tabelas no banco de dados (Supabase / PostgreSQL). */
 export const TABELAS = Object.freeze({
@@ -30,6 +32,8 @@ export const ESTRUTURA_BANCO = Object.freeze({
     tabela: TABELAS.AGENDAMENTOS,
     ordemPadrao: 'data_hora',
     ascendente: true,
+    selectPadrao:
+      '*, cliente:clientes(id, nome, telefone), servico:servicos(id, nome, categoria, duracao_minutos, preco)',
   },
   [TABELAS.VENDAS]: {
     tabela: TABELAS.VENDAS,
@@ -38,19 +42,42 @@ export const ESTRUTURA_BANCO = Object.freeze({
   },
 });
 
+function traduzirErroSupabase(error) {
+  if (error?.code === '23503') {
+    return new Error(
+      'Não é possível excluir este registro pois existem atendimentos ou vendas vinculados a ele.'
+    );
+  }
+  if (error?.code === '23505') {
+    return new Error('Já existe um registro cadastrado com este código/SKU.');
+  }
+  return error;
+}
+
 /**
- * Cria um repositório CRUD genérico para qualquer tabela do Supabase.
+ * Cria um repositório CRUD para qualquer tabela (Supabase ou Modo Demonstração).
  */
 export function createTableRepository(
   tabela,
-  { ordemPadrao = 'created_at', ascendente = true } = {}
+  { ordemPadrao = 'created_at', ascendente = true, selectPadrao = '*' } = {}
 ) {
   return {
     tabela,
 
-    async listar({ ordem = ordemPadrao, ascending = ascendente, filtros = {} } = {}) {
+    async listar({
+      ordem = ordemPadrao,
+      ascending = ascendente,
+      filtros = {},
+    } = {}) {
+      if (!isSupabaseConfigured) {
+        return demoStore.listarTabela(tabela, { ordem, ascending, filtros });
+      }
+
       const client = getSupabaseClient();
-      let query = client.from(tabela).select('*').order(ordem, { ascending });
+      let query = client
+        .from(tabela)
+        .select(selectPadrao)
+        .order(ordem, { ascending });
 
       for (const [coluna, valor] of Object.entries(filtros)) {
         if (valor !== undefined && valor !== null && valor !== '') {
@@ -59,51 +86,68 @@ export function createTableRepository(
       }
 
       const { data, error } = await query;
-      if (error) throw error;
-      return data;
+      if (error) throw traduzirErroSupabase(error);
+      return data ?? [];
     },
 
     async buscarPorId(id) {
+      if (!isSupabaseConfigured) {
+        return demoStore.buscarPorId(tabela, id);
+      }
+
       const client = getSupabaseClient();
       const { data, error } = await client
         .from(tabela)
-        .select('*')
+        .select(selectPadrao)
         .eq('id', id)
         .single();
 
-      if (error) throw error;
+      if (error) throw traduzirErroSupabase(error);
       return data;
     },
 
     async criar(registro) {
+      if (!isSupabaseConfigured) {
+        return demoStore.criar(tabela, registro);
+      }
+
       const client = getSupabaseClient();
       const { data, error } = await client
         .from(tabela)
         .insert(registro)
-        .select()
+        .select(selectPadrao)
         .single();
 
-      if (error) throw error;
+      if (error) throw traduzirErroSupabase(error);
       return data;
     },
 
     async atualizar(id, alteracoes) {
+      if (!isSupabaseConfigured) {
+        return demoStore.atualizar(tabela, id, alteracoes);
+      }
+
       const client = getSupabaseClient();
       const { data, error } = await client
         .from(tabela)
         .update(alteracoes)
         .eq('id', id)
-        .select()
+        .select(selectPadrao)
         .single();
 
-      if (error) throw error;
+      if (error) throw traduzirErroSupabase(error);
       return data;
     },
 
     async remover(id) {
+      if (!isSupabaseConfigured) {
+        demoStore.remover(tabela, id);
+        return;
+      }
+
       const client = getSupabaseClient();
       const { error } = await client.from(tabela).delete().eq('id', id);
-      if (error) throw error;
+      if (error) throw traduzirErroSupabase(error);
     },
   };
 }
@@ -113,10 +157,27 @@ export const clientesService = createTableRepository(
   ESTRUTURA_BANCO[TABELAS.CLIENTES]
 );
 
-export const servicosService = createTableRepository(
-  TABELAS.SERVICOS,
-  ESTRUTURA_BANCO[TABELAS.SERVICOS]
-);
+export const servicosService = {
+  ...createTableRepository(TABELAS.SERVICOS, ESTRUTURA_BANCO[TABELAS.SERVICOS]),
+
+  async cadastrarServicosPadrao() {
+    if (!isSupabaseConfigured) {
+      return demoStore.listarTabela(TABELAS.SERVICOS, {
+        ordem: 'nome',
+        ascending: true,
+      });
+    }
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from(TABELAS.SERVICOS)
+      .insert(SERVICOS_INICIAIS_PADRAO.map((s) => ({ ...s, ativo: true })))
+      .select('*')
+      .order('nome', { ascending: true });
+
+    if (error) throw traduzirErroSupabase(error);
+    return data ?? [];
+  },
+};
 
 export const produtosEstoqueService = createTableRepository(
   TABELAS.PRODUTOS_ESTOQUE,

@@ -25,11 +25,16 @@ CREATE TABLE IF NOT EXISTS public.clientes (
   telefone text,
   email text,
   data_nascimento date,
+  ultima_visita date,
+  historico text,
   observacoes text,
   ativo boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.clientes ADD COLUMN IF NOT EXISTS ultima_visita date;
+ALTER TABLE public.clientes ADD COLUMN IF NOT EXISTS historico text;
 
 CREATE INDEX IF NOT EXISTS idx_clientes_nome ON public.clientes (nome);
 CREATE INDEX IF NOT EXISTS idx_clientes_telefone ON public.clientes (telefone);

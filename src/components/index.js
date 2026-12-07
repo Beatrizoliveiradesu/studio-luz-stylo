@@ -2,6 +2,10 @@ export { SalonHeader } from './SalonHeader';
 export { KpiCard } from './KpiCard';
 export { ServicosDiaCard } from './ServicosDiaCard';
 export { EstoqueBaixoCard } from './EstoqueBaixoCard';
+export { ModalDialog } from './ModalDialog';
+export { ConfirmDialog } from './ConfirmDialog';
+export { StatusBanner } from './StatusBanner';
+export { EmptyState } from './EmptyState';
 export {
   IconDollar,
   IconScissors,
@@ -11,4 +15,12 @@ export {
   IconClock,
   IconPackage,
   IconSparkles,
+  IconPlus,
+  IconMinus,
+  IconPencil,
+  IconTrash,
+  IconSearch,
+  IconX,
+  IconCalendar,
+  IconPhone,
 } from './Icons';

@@ -1,32 +1,6 @@
+import { STATUS_AGENDAMENTO_MAP } from '../constants/salon';
 import { formatarHora, formatarMoeda } from '../utils/formatters';
 import { IconClock, IconScissors } from './Icons';
-
-const STATUS_BADGE = {
-  agendado: {
-    rotulo: 'Agendado',
-    classe: 'border-salon-border bg-salon-elevated text-salon-ivory',
-  },
-  confirmado: {
-    rotulo: 'Confirmado',
-    classe: 'border-salon-gold/40 bg-salon-gold/15 text-salon-gold-light',
-  },
-  em_atendimento: {
-    rotulo: 'Em atendimento',
-    classe: 'border-amber-400/40 bg-amber-400/15 text-amber-200',
-  },
-  concluido: {
-    rotulo: 'Concluído',
-    classe: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
-  },
-  cancelado: {
-    rotulo: 'Cancelado',
-    classe: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
-  },
-  nao_compareceu: {
-    rotulo: 'Não compareceu',
-    classe: 'border-zinc-500/35 bg-zinc-500/15 text-zinc-300',
-  },
-};
 
 /**
  * Painel com a relação dos serviços agendados para o dia atual.
@@ -88,7 +62,8 @@ export function ServicosDiaCard({
           <ul className="space-y-3">
             {servicos.map((agendamento) => {
               const badge =
-                STATUS_BADGE[agendamento.status] || STATUS_BADGE.agendado;
+                STATUS_AGENDAMENTO_MAP[agendamento.status] ||
+                STATUS_AGENDAMENTO_MAP.agendado;
               const nomeServico =
                 agendamento.servico?.nome || 'Serviço não informado';
               const nomeCliente =
@@ -110,7 +85,8 @@ export function ServicosDiaCard({
                         {nomeServico}
                       </p>
                       <p className="mt-0.5 text-xs text-salon-muted">
-                        Cliente: <span className="text-salon-ivory/90">{nomeCliente}</span>
+                        Cliente:{' '}
+                        <span className="text-salon-ivory/90">{nomeCliente}</span>
                         {agendamento.profissional
                           ? ` • Prof.: ${agendamento.profissional}`
                           : ''}

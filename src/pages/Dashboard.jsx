@@ -2,20 +2,20 @@ import {
   EstoqueBaixoCard,
   IconAlertTriangle,
   IconDollar,
+  IconRefresh,
   IconScissors,
   IconUsers,
   KpiCard,
-  SalonHeader,
   ServicosDiaCard,
+  StatusBanner,
 } from '../components';
-import { BRAND } from '../constants/brand';
 import { useDashboard } from '../hooks';
 import { formatarHora, formatarMoeda } from '../utils/formatters';
 
 /**
  * Tela principal de gestão diária (Dashboard) do Studio Luz & Stylo.
  */
-export function Dashboard() {
+export function Dashboard({ onNavegar }) {
   const { dados, carregando, erro, recarregar } = useDashboard();
 
   const faturamentoDia = dados?.faturamentoDia ?? 0;
@@ -38,127 +38,118 @@ export function Dashboard() {
       : 'Todos os produtos acima do mínimo';
 
   return (
-    <div className="min-h-screen bg-salon-black text-salon-ivory flex flex-col">
-      <SalonHeader carregando={carregando} onAtualizar={recarregar} />
+    <div className="space-y-6">
+      <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-salon-gold">
+            Visão Geral do Salão
+          </p>
+          <h2 className="font-display text-2xl font-bold text-salon-ivory sm:text-3xl">
+            Dashboard
+          </h2>
+        </div>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        <section className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-salon-gold">
-              Visão Geral do Salão
-            </p>
-            <h2 className="font-display text-2xl font-bold text-salon-ivory sm:text-3xl">
-              Dashboard
-            </h2>
-          </div>
-
+        <div className="flex flex-wrap items-center gap-3">
           {dados?.atualizadoEm && !carregando ? (
             <p className="text-xs text-salon-muted">
-              Última atualização às {formatarHora(dados.atualizadoEm)}
+              Atualizado às {formatarHora(dados.atualizadoEm)}
             </p>
           ) : null}
-        </section>
 
-        {erro ? (
-          <div
-            role="alert"
-            className="flex flex-col justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 sm:flex-row sm:items-center"
+          <button
+            type="button"
+            onClick={recarregar}
+            disabled={carregando}
+            className="inline-flex items-center gap-2 rounded-xl border border-salon-gold/50 bg-salon-gold/15 px-3.5 py-2 text-xs font-semibold text-salon-gold-light transition hover:bg-salon-gold/25 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <span>Erro ao consultar dados do Supabase: {erro}</span>
-            <button
-              type="button"
-              onClick={recarregar}
-              className="shrink-0 rounded-lg border border-rose-400/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30"
-            >
-              Tentar novamente
-            </button>
-          </div>
-        ) : null}
-
-        {!erro && dados?.modoDemo ? (
-          <div className="rounded-xl border border-salon-gold/35 bg-salon-gold/10 px-4 py-3 text-xs text-salon-gold-light">
-            <strong className="font-semibold">Modo Demonstração:</strong>{' '}
-            exibindo indicadores de exemplo. Configure as variáveis{' '}
-            <code className="rounded bg-salon-black/60 px-1.5 py-0.5 text-salon-ivory">
-              VITE_SUPABASE_URL
-            </code>{' '}
-            e{' '}
-            <code className="rounded bg-salon-black/60 px-1.5 py-0.5 text-salon-ivory">
-              VITE_SUPABASE_ANON_KEY
-            </code>{' '}
-            no arquivo{' '}
-            <code className="rounded bg-salon-black/60 px-1.5 py-0.5 text-salon-ivory">
-              .env
-            </code>{' '}
-            para carregar os dados reais.
-          </div>
-        ) : null}
-
-        <section
-          aria-label="Indicadores principais"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <KpiCard
-            titulo="Faturamento do Dia"
-            valor={formatarMoeda(faturamentoDia)}
-            subtitulo={subtituloFaturamento}
-            Icone={IconDollar}
-            variante="destaque"
-            carregando={carregando}
-          />
-
-          <KpiCard
-            titulo="Serviços do Dia"
-            valor={String(servicosAtivosCount)}
-            subtitulo={`${servicosConcluidosCount} ${servicosConcluidosCount === 1 ? 'concluído' : 'concluídos'} hoje`}
-            Icone={IconScissors}
-            carregando={carregando}
-          />
-
-          <KpiCard
-            titulo="Estoque Baixo"
-            valor={String(produtosEstoqueBaixo.length)}
-            subtitulo={subtituloEstoque}
-            Icone={IconAlertTriangle}
-            variante={produtosEstoqueBaixo.length > 0 ? 'alerta' : 'padrao'}
-            carregando={carregando}
-          />
-
-          <KpiCard
-            titulo="Total de Clientes"
-            valor={String(totalClientes)}
-            subtitulo="Clientes ativos cadastrados"
-            Icone={IconUsers}
-            carregando={carregando}
-          />
-        </section>
-
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <ServicosDiaCard
-              servicos={servicosDoDia}
-              totalAtivos={servicosAtivosCount}
-              totalConcluidos={servicosConcluidosCount}
-              carregando={carregando}
+            <IconRefresh
+              className={`h-3.5 w-3.5 ${carregando ? 'animate-spin' : ''}`}
             />
-          </div>
+            {carregando ? 'Atualizando...' : 'Atualizar'}
+          </button>
+        </div>
+      </section>
 
-          <div className="lg:col-span-5">
-            <EstoqueBaixoCard
-              produtos={produtosEstoqueBaixo}
-              carregando={carregando}
-            />
-          </div>
-        </section>
-      </main>
+      <StatusBanner erro={erro} onTentarNovamente={recarregar} />
 
-      <footer className="border-t border-salon-border bg-salon-surface/50 py-4 text-center text-xs text-salon-muted">
-        <span className="font-semibold text-salon-gold">{BRAND.nome}</span>
-        {' • '}
-        <span>&ldquo;{BRAND.slogan}&rdquo;</span>
-        {' • '}
-        <span>{BRAND.experiencia}</span>
-      </footer>
+      <section
+        aria-label="Indicadores principais"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <KpiCard
+          titulo="Faturamento do Dia"
+          valor={formatarMoeda(faturamentoDia)}
+          subtitulo={subtituloFaturamento}
+          Icone={IconDollar}
+          variante="destaque"
+          carregando={carregando}
+        />
+
+        <KpiCard
+          titulo="Serviços do Dia"
+          valor={String(servicosAtivosCount)}
+          subtitulo={`${servicosConcluidosCount} ${servicosConcluidosCount === 1 ? 'concluído' : 'concluídos'} hoje`}
+          Icone={IconScissors}
+          carregando={carregando}
+        />
+
+        <KpiCard
+          titulo="Estoque Baixo"
+          valor={String(produtosEstoqueBaixo.length)}
+          subtitulo={subtituloEstoque}
+          Icone={IconAlertTriangle}
+          variante={produtosEstoqueBaixo.length > 0 ? 'alerta' : 'padrao'}
+          carregando={carregando}
+        />
+
+        <KpiCard
+          titulo="Total de Clientes"
+          valor={String(totalClientes)}
+          subtitulo="Clientes ativos cadastrados"
+          Icone={IconUsers}
+          carregando={carregando}
+        />
+      </section>
+
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-2 lg:col-span-7">
+          <ServicosDiaCard
+            servicos={servicosDoDia}
+            totalAtivos={servicosAtivosCount}
+            totalConcluidos={servicosConcluidosCount}
+            carregando={carregando}
+          />
+          {onNavegar ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => onNavegar('agendamentos')}
+                className="text-xs font-medium text-salon-gold hover:text-salon-gold-light"
+              >
+                Gerenciar agendamentos &rarr;
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="space-y-2 lg:col-span-5">
+          <EstoqueBaixoCard
+            produtos={produtosEstoqueBaixo}
+            carregando={carregando}
+          />
+          {onNavegar ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => onNavegar('produtos_estoque')}
+                className="text-xs font-medium text-salon-gold hover:text-salon-gold-light"
+              >
+                Gerenciar estoque &rarr;
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

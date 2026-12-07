@@ -1,21 +1,21 @@
 import { BRAND } from '../constants/brand';
 import { useDatabaseConfig, useOnlineStatus } from '../hooks';
 import { formatarDataCompleta } from '../utils/formatters';
-import { IconRefresh, IconSparkles } from './Icons';
+import { IconSparkles } from './Icons';
 
 const MODULOS_NAVEGACAO = [
-  { id: 'dashboard', titulo: 'Dashboard', ativo: true },
-  { id: 'clientes', titulo: 'Clientes', ativo: false },
-  { id: 'servicos', titulo: 'Serviços', ativo: false },
-  { id: 'produtos_estoque', titulo: 'Estoque', ativo: false },
-  { id: 'agendamentos', titulo: 'Agendamentos', ativo: false },
-  { id: 'vendas', titulo: 'Vendas', ativo: false },
+  { id: 'dashboard', titulo: 'Dashboard', disponivel: true },
+  { id: 'agendamentos', titulo: 'Agendamentos', disponivel: true },
+  { id: 'clientes', titulo: 'Clientes', disponivel: true },
+  { id: 'produtos_estoque', titulo: 'Estoque', disponivel: true },
+  { id: 'servicos', titulo: 'Serviços', disponivel: false },
+  { id: 'vendas', titulo: 'Vendas', disponivel: false },
 ];
 
 /**
- * Cabeçalho institucional preto e dourado do Studio Luz & Stylo.
+ * Cabeçalho institucional preto e dourado com navegação do Studio Luz & Stylo.
  */
-export function SalonHeader({ carregando, onAtualizar }) {
+export function SalonHeader({ paginaAtual = 'dashboard', onNavegar }) {
   const isOnline = useOnlineStatus();
   const { isConfigured } = useDatabaseConfig();
 
@@ -24,9 +24,14 @@ export function SalonHeader({ carregando, onAtualizar }) {
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-salon-gold bg-salon-black font-display text-lg font-bold tracking-wider text-salon-gold shadow-lg shadow-salon-gold/10">
+            <button
+              type="button"
+              onClick={() => onNavegar?.('dashboard')}
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-salon-gold bg-salon-black font-display text-lg font-bold tracking-wider text-salon-gold shadow-lg shadow-salon-gold/10 transition hover:scale-105"
+              title="Ir para o Dashboard"
+            >
               L&amp;S
-            </div>
+            </button>
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-display text-2xl font-bold tracking-wide text-salon-gold sm:text-3xl">
@@ -72,18 +77,6 @@ export function SalonHeader({ carregando, onAtualizar }) {
             >
               {isConfigured ? 'Supabase Conectado' : 'Modo Demonstração'}
             </span>
-
-            <button
-              type="button"
-              onClick={onAtualizar}
-              disabled={carregando}
-              className="inline-flex items-center gap-2 rounded-lg border border-salon-gold/50 bg-salon-gold/15 px-3.5 py-1.5 text-xs font-semibold text-salon-gold-light transition hover:bg-salon-gold/25 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <IconRefresh
-                className={`h-3.5 w-3.5 ${carregando ? 'animate-spin' : ''}`}
-              />
-              {carregando ? 'Atualizando...' : 'Atualizar'}
-            </button>
           </div>
         </div>
 
@@ -91,24 +84,37 @@ export function SalonHeader({ carregando, onAtualizar }) {
           aria-label="Módulos do sistema"
           className="mt-5 flex items-center gap-2 overflow-x-auto pb-1"
         >
-          {MODULOS_NAVEGACAO.map((modulo) => (
-            <span
-              key={modulo.id}
-              aria-current={modulo.ativo ? 'page' : undefined}
-              title={
-                modulo.ativo
-                  ? 'Tela atual'
-                  : `${modulo.titulo} (em construção)`
-              }
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition ${
-                modulo.ativo
-                  ? 'border border-salon-gold bg-salon-gold text-salon-black font-semibold shadow-sm shadow-salon-gold/30'
-                  : 'border border-salon-border bg-salon-black/50 text-salon-muted/70'
-              }`}
-            >
-              {modulo.titulo}
-            </span>
-          ))}
+          {MODULOS_NAVEGACAO.map((modulo) => {
+            const ativo = paginaAtual === modulo.id;
+
+            if (!modulo.disponivel) {
+              return (
+                <span
+                  key={modulo.id}
+                  title={`${modulo.titulo} (em construção)`}
+                  className="shrink-0 cursor-not-allowed rounded-full border border-salon-border/60 bg-salon-black/40 px-4 py-1.5 text-xs font-medium text-salon-muted/50"
+                >
+                  {modulo.titulo}
+                </span>
+              );
+            }
+
+            return (
+              <button
+                key={modulo.id}
+                type="button"
+                onClick={() => onNavegar?.(modulo.id)}
+                aria-current={ativo ? 'page' : undefined}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs transition ${
+                  ativo
+                    ? 'border border-salon-gold bg-salon-gold font-semibold text-salon-black shadow-sm shadow-salon-gold/30'
+                    : 'border border-salon-border bg-salon-black/60 font-medium text-salon-ivory/80 hover:border-salon-gold/50 hover:text-salon-gold-light'
+                }`}
+              >
+                {modulo.titulo}
+              </button>
+            );
+          })}
         </nav>
       </div>
     </header>

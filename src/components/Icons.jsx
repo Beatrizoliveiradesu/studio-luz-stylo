@@ -96,3 +96,76 @@ export function IconSparkles({ className }) {
     </SvgBase>
   );
 }
+
+export function IconPlus({ className }) {
+  return (
+    <SvgBase className={className}>
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </SvgBase>
+  );
+}
+
+export function IconMinus({ className }) {
+  return (
+    <SvgBase className={className}>
+      <path d="M5 12h14" />
+    </SvgBase>
+  );
+}
+
+export function IconPencil({ className }) {
+  return (
+    <SvgBase className={className}>
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </SvgBase>
+  );
+}
+
+export function IconTrash({ className }) {
+  return (
+    <SvgBase className={className}>
+      <path d="M3 6h18" />
+      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+    </SvgBase>
+  );
+}
+
+export function IconSearch({ className }) {
+  return (
+    <SvgBase className={className}>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </SvgBase>
+  );
+}
+
+export function IconX({ className }) {
+  return (
+    <SvgBase className={className}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </SvgBase>
+  );
+}
+
+export function IconCalendar({ className }) {
+  return (
+    <SvgBase className={className}>
+      <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </SvgBase>
+  );
+}
+
+export function IconPhone({ className }) {
+  return (
+    <SvgBase className={className}>
+      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+    </SvgBase>
+  );
+}
