@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   baixarEstoque,
   estaComEstoqueBaixo,
+  planejarBaixaEstoqueServico,
   verificarEstoqueBaixo,
 } from '../src/services/estoqueConsumoService.js';
 
@@ -273,6 +274,36 @@ describe('baixarEstoque', () => {
     assert.throws(
       () => baixarEstoque(produtos, 'Manicure & Pedicure'),
       /Nenhum produto ativo encontrado/i
+    );
+  });
+
+  /** Permite concluir venda sem bloquear quando algum produto está zerado, emitindo aviso. */
+  it('não bloqueia quando permitirEstoqueZero está ativo e emite aviso de estoque baixo', () => {
+    const produtos = criarProdutosBase().map((p) =>
+      p.id === 'p-po' ? { ...p, quantidade_atual: 0 } : p
+    );
+
+    const plano = planejarBaixaEstoqueServico(
+      { nome: 'Mechas Iluminadas Stylo' },
+      produtos,
+      { permitirEstoqueZero: true }
+    );
+    assert.equal(plano.podeBaixar, true);
+    assert.equal(plano.temEstoqueBaixo, true);
+    assert.ok(plano.avisosEstoqueBaixo.some((msg) => msg.includes('saldo 0')));
+
+    const resultado = baixarEstoque(produtos, 'Mechas Iluminadas Stylo', {
+      permitirEstoqueZero: true,
+    });
+    assert.equal(
+      resultado.produtosAtualizados.find((p) => p.id === 'p-po')
+        .quantidade_atual,
+      0
+    );
+    assert.equal(
+      resultado.produtosAtualizados.find((p) => p.id === 'p-oxi')
+        .quantidade_atual,
+      1
     );
   });
 });

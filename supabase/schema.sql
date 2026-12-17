@@ -142,6 +142,9 @@ CREATE TABLE IF NOT EXISTS public.vendas (
   valor_unitario numeric(10, 2) NOT NULL DEFAULT 0 CHECK (valor_unitario >= 0),
   desconto numeric(10, 2) NOT NULL DEFAULT 0 CHECK (desconto >= 0),
   valor_total numeric(10, 2) NOT NULL CHECK (valor_total >= 0),
+  quem_atendeu text,
+  valor_profissional numeric(10, 2) NOT NULL DEFAULT 0 CHECK (valor_profissional >= 0),
+  valor_salao numeric(10, 2) NOT NULL DEFAULT 0 CHECK (valor_salao >= 0),
   forma_pagamento text NOT NULL DEFAULT 'pix'
     CHECK (forma_pagamento IN ('dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'outro')),
   status_pagamento text NOT NULL DEFAULT 'pago'
@@ -151,6 +154,10 @@ CREATE TABLE IF NOT EXISTS public.vendas (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.vendas ADD COLUMN IF NOT EXISTS quem_atendeu text;
+ALTER TABLE public.vendas ADD COLUMN IF NOT EXISTS valor_profissional numeric(10, 2) NOT NULL DEFAULT 0;
+ALTER TABLE public.vendas ADD COLUMN IF NOT EXISTS valor_salao numeric(10, 2) NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_vendas_data_venda ON public.vendas (data_venda);
 CREATE INDEX IF NOT EXISTS idx_vendas_cliente_id ON public.vendas (cliente_id);

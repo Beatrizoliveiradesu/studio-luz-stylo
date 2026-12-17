@@ -26,4 +26,7 @@ export {
   estaComEstoqueBaixo,
 } from './estoqueConsumoService.js';
 
-export { calcularTotalVenda } from './vendasCalculos.js';
+export {
+  calcularTotalVenda,
+  calcularRepasseVenda,
+} from './vendasCalculos.js';

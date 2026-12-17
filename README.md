@@ -11,7 +11,7 @@ Aplicação web progressiva (**React + Vite + Tailwind CSS + PWA + Supabase**) c
 - `src/components/` — Componentes reutilizáveis, cabeçalho, modais e cartões
 - `src/constants/` — Identidade visual e regras de domínio do salão
 - `src/hooks/` — Hooks customizados (CRUD, conectividade PWA, instalação PWA e configuração)
-- `src/pages/` — Telas implementadas (`Dashboard`, `Estoque`, `Clientes`, `Agendamentos`)
+- `src/pages/` — Telas implementadas (`Dashboard`, `Estoque`, `Clientes`, `Agendamentos`, `Vendas`)
 - `src/services/` — Cliente Supabase, modo demonstração e regras de baixa de estoque/vendas
 - `src/utils/` — Formatadores e validadores de formulários
 - `tests/` e `docs/relatorio-testes.md` — Testes unitários/integração e relatório de testes

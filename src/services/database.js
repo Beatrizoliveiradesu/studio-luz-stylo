@@ -7,7 +7,7 @@ import {
   salvarBaixasRegistradasAgendamento,
   statusConsomeEstoque,
 } from './estoqueConsumoService.js';
-import { calcularTotalVenda } from './vendasCalculos.js';
+import { calcularRepasseVenda, calcularTotalVenda } from './vendasCalculos.js';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient.js';
 import { SERVICOS_INICIAIS_PADRAO } from '../constants/salon.js';
 import { obterHojeInput } from '../utils/formatters.js';
@@ -49,6 +49,8 @@ export const ESTRUTURA_BANCO = Object.freeze({
     tabela: TABELAS.VENDAS,
     ordemPadrao: 'data_venda',
     ascendente: false,
+    selectPadrao:
+      '*, cliente:clientes(id, nome, telefone), servico:servicos(id, nome, categoria)',
   },
 });
 
@@ -366,8 +368,8 @@ export const vendasService = {
   ...vendasBase,
 
   /**
-   * Registra a venda de um serviço e baixa automaticamente os produtos correspondentes
-   * caso a baixa ainda não tenha sido feita no agendamento vinculado.
+   * Registra a venda de um serviço com cálculo de repasse (70%/30%) e baixa automática
+   * de estoque sem bloquear caso o estoque esteja zerado.
    */
   async registrarVendaServico({
     cliente_id = null,
@@ -376,6 +378,7 @@ export const vendasService = {
     quantidade = 1,
     valor_unitario,
     desconto = 0,
+    quem_atendeu = null,
     forma_pagamento = 'pix',
     observacoes = null,
   }) {
@@ -387,6 +390,8 @@ export const vendasService = {
       quantidade: quantidadeNum,
       desconto: descontoNum,
     });
+    const { valor_profissional, valor_salao } =
+      calcularRepasseVenda(valorTotal);
 
     const servico = await servicosService.buscarPorId(servico_id);
     const baixasExistentes = agendamento_id
@@ -398,6 +403,7 @@ export const vendasService = {
       baixasRealizadas = await executarBaixaEstoqueServico({
         servico,
         produtosEstoqueService,
+        permitirEstoqueZero: true,
       });
     }
 
@@ -412,6 +418,9 @@ export const vendasService = {
         valor_unitario: valorUnitarioNum,
         desconto: descontoNum,
         valor_total: valorTotal,
+        quem_atendeu: quem_atendeu || null,
+        valor_profissional,
+        valor_salao,
         forma_pagamento,
         status_pagamento: 'pago',
         data_venda: new Date().toISOString(),

@@ -45,6 +45,9 @@ export function Dashboard({ onNavegar }) {
   /** Atualiza os indicadores do Dashboard após registrar uma venda de serviço. */
   function handleVendaConcluida(venda) {
     const baixas = venda?._baixasEstoque || [];
+    const atendenteInfo = venda?.quem_atendeu
+      ? ` • Atendente: ${venda.quem_atendeu}`
+      : '';
     if (baixas.length > 0) {
       const resumoBaixas = baixas
         .map(
@@ -53,11 +56,11 @@ export function Dashboard({ onNavegar }) {
         )
         .join('; ');
       setMensagemSucesso(
-        `Venda de ${formatarMoeda(venda.valor_total)} registrada! Baixa automática no estoque: ${resumoBaixas}.`
+        `Venda de ${formatarMoeda(venda.valor_total)} registrada${atendenteInfo}! Baixa automática no estoque: ${resumoBaixas}.`
       );
     } else {
       setMensagemSucesso(
-        `Venda de ${formatarMoeda(venda.valor_total)} registrada com sucesso!`
+        `Venda de ${formatarMoeda(venda.valor_total)} registrada${atendenteInfo}!`
       );
     }
     recarregar();

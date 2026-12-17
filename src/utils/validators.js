@@ -1,8 +1,14 @@
-import { CATEGORIAS_ESTOQUE, FORMAS_PAGAMENTO, STATUS_AGENDAMENTO } from '../constants/salon.js';
+import {
+  ATENDENTES_VENDA,
+  CATEGORIAS_ESTOQUE,
+  FORMAS_PAGAMENTO,
+  STATUS_AGENDAMENTO,
+} from '../constants/salon.js';
 import { obterHojeInput } from './formatters.js';
 
 const STATUS_VALIDOS = new Set(STATUS_AGENDAMENTO.map((s) => s.valor));
 const PAGAMENTOS_VALIDOS = new Set(FORMAS_PAGAMENTO.map((p) => p.valor));
+const ATENDENTES_VALIDOS = new Set(ATENDENTES_VENDA);
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -201,6 +207,10 @@ export function validarVendaServico(form) {
 
   if (!form.servico_id) {
     erros.servico_id = 'Selecione o serviço vendido.';
+  }
+
+  if (!form.quem_atendeu || !ATENDENTES_VALIDOS.has(form.quem_atendeu)) {
+    erros.quem_atendeu = 'Selecione quem atendeu (Ana ou Keila).';
   }
 
   if (!form.forma_pagamento || !PAGAMENTOS_VALIDOS.has(form.forma_pagamento)) {

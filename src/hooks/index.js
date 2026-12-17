@@ -6,3 +6,4 @@ export { useCrudResource } from './useCrudResource';
 export { useEstoque } from './useEstoque';
 export { useClientes } from './useClientes';
 export { useAgendamentos } from './useAgendamentos';
+export { useVendas } from './useVendas';

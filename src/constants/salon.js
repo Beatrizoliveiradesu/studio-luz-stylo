@@ -71,11 +71,16 @@ export const FORMAS_PAGAMENTO = Object.freeze([
   { valor: 'outro', rotulo: 'Outro' },
 ]);
 
+export const ATENDENTES_VENDA = Object.freeze(['Ana', 'Keila']);
+
+export const PERCENTUAL_PROFISSIONAL = 0.7;
+export const PERCENTUAL_SALAO = 0.3;
+
 export const PROFISSIONAIS_SUGERIDOS = Object.freeze([
+  'Ana',
+  'Keila',
   'Beatriz Oliveira',
   'Marina Souza',
-  'Carla Mendes',
-  'Patrícia Ribeiro',
 ]);
 
 export const SERVICOS_INICIAIS_PADRAO = Object.freeze([

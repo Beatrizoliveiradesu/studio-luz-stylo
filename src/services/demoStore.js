@@ -1,6 +1,6 @@
 import { SERVICOS_INICIAIS_PADRAO } from '../constants/salon.js';
 
-const STORAGE_KEY = 'studio_luz_stylo_demo_v2';
+const STORAGE_KEY = 'studio_luz_stylo_demo_v3';
 
 /**
  * Gera uma data/hora ISO para o dia atual na hora e minuto informados.
@@ -333,6 +333,9 @@ function criarEstadoInicial() {
       valor_unitario: 160,
       desconto: 0,
       valor_total: 160,
+      quem_atendeu: 'Ana',
+      valor_profissional: 112,
+      valor_salao: 48,
       forma_pagamento: 'pix',
       status_pagamento: 'pago',
       data_venda: criarHorarioHojeIso(10, 15),
@@ -348,6 +351,9 @@ function criarEstadoInicial() {
       valor_unitario: 520,
       desconto: 0,
       valor_total: 520,
+      quem_atendeu: 'Keila',
+      valor_profissional: 364,
+      valor_salao: 156,
       forma_pagamento: 'cartao_credito',
       status_pagamento: 'pago',
       data_venda: criarHorarioHojeIso(14, 0),
@@ -362,6 +368,9 @@ function criarEstadoInicial() {
       valor_unitario: 185,
       desconto: 0,
       valor_total: 185,
+      quem_atendeu: 'Ana',
+      valor_profissional: 129.5,
+      valor_salao: 55.5,
       forma_pagamento: 'pix',
       status_pagamento: 'pago',
       data_venda: criarHorarioHojeIso(14, 5),
@@ -434,8 +443,42 @@ function hidratarAgendamento(estado, agendamento) {
   };
 }
 
+/**
+ * Anexa os objetos relacionados de cliente e serviço em uma venda.
+ */
+function hidratarVenda(estado, venda) {
+  const cliente = estado.clientes.find((c) => c.id === venda.cliente_id);
+  const servico = estado.servicos.find((s) => s.id === venda.servico_id);
+  return {
+    ...venda,
+    cliente: cliente
+      ? { id: cliente.id, nome: cliente.nome, telefone: cliente.telefone }
+      : null,
+    servico: servico
+      ? {
+          id: servico.id,
+          nome: servico.nome,
+          categoria: servico.categoria,
+        }
+      : null,
+  };
+}
+
+/**
+ * Formata um registro conforme a tabela consultada (hidrata relações quando aplicável).
+ */
+function formatarRegistroSaida(estado, tabela, registro) {
+  if (tabela === 'agendamentos') {
+    return hidratarAgendamento(estado, registro);
+  }
+  if (tabela === 'vendas') {
+    return hidratarVenda(estado, registro);
+  }
+  return registro;
+}
+
 export const demoStore = {
-  /** Retorna todas as tabelas do armazenamento local já com agendamentos hidratados. */
+  /** Retorna todas as tabelas do armazenamento local já com relações hidratadas. */
   obterTudo() {
     const estado = carregarEstado();
     return {
@@ -443,6 +486,7 @@ export const demoStore = {
       agendamentos: estado.agendamentos.map((ag) =>
         hidratarAgendamento(estado, ag)
       ),
+      vendas: estado.vendas.map((v) => hidratarVenda(estado, v)),
     };
   },
 
@@ -466,8 +510,10 @@ export const demoStore = {
       return ascending ? comp : -comp;
     });
 
-    if (tabela === 'agendamentos') {
-      return registros.map((ag) => hidratarAgendamento(estado, ag));
+    if (tabela === 'agendamentos' || tabela === 'vendas') {
+      return registros.map((item) =>
+        formatarRegistroSaida(estado, tabela, item)
+      );
     }
     return registros;
   },
@@ -479,9 +525,7 @@ export const demoStore = {
     if (!registro) {
       throw new Error('Registro não encontrado.');
     }
-    return tabela === 'agendamentos'
-      ? hidratarAgendamento(estado, registro)
-      : registro;
+    return formatarRegistroSaida(estado, tabela, registro);
   },
 
   /** Insere um novo registro na tabela do Modo Demonstração. */
@@ -497,7 +541,7 @@ export const demoStore = {
     };
     estado[tabela] = [...(estado[tabela] || []), novo];
     salvarEstado(estado);
-    return tabela === 'agendamentos' ? hidratarAgendamento(estado, novo) : novo;
+    return formatarRegistroSaida(estado, tabela, novo);
   },
 
   /** Atualiza os dados de um registro existente no Modo Demonstração. */
@@ -515,9 +559,7 @@ export const demoStore = {
     };
     estado[tabela] = lista.map((item, i) => (i === idx ? atualizado : item));
     salvarEstado(estado);
-    return tabela === 'agendamentos'
-      ? hidratarAgendamento(estado, atualizado)
-      : atualizado;
+    return formatarRegistroSaida(estado, tabela, atualizado);
   },
 
   /** Remove um registro respeitando vínculos de clientes e serviços com agendamentos. */

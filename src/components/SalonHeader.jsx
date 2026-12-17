@@ -11,7 +11,7 @@ const MODULOS_NAVEGACAO = [
   { id: 'clientes', titulo: 'Clientes', disponivel: true },
   { id: 'produtos_estoque', titulo: 'Estoque', disponivel: true },
   { id: 'servicos', titulo: 'Serviços', disponivel: false },
-  { id: 'vendas', titulo: 'Vendas', disponivel: false },
+  { id: 'vendas', titulo: 'Vendas', disponivel: true },
 ];
 
 /**

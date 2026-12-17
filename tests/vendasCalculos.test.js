@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { calcularTotalVenda } from '../src/services/vendasCalculos.js';
+import {
+  calcularRepasseVenda,
+  calcularTotalVenda,
+} from '../src/services/vendasCalculos.js';
 
 describe('calcularTotalVenda', () => {
   /** Testa o cálculo padrão com valor unitário, quantidade e desconto. */
@@ -111,5 +114,34 @@ describe('calcularTotalVenda', () => {
       () => calcularTotalVenda({ itens: [], desconto: 0 }),
       /ao menos um item/i
     );
+  });
+});
+
+describe('calcularRepasseVenda', () => {
+  /** Calcula 70% profissional e 30% salão exatamente em valores inteiros e decimais. */
+  it('calcula automaticamente 70% para profissional e 30% para o salão', () => {
+    assert.deepEqual(calcularRepasseVenda(520), {
+      valor_profissional: 364,
+      valor_salao: 156,
+    });
+    assert.deepEqual(calcularRepasseVenda(185), {
+      valor_profissional: 129.5,
+      valor_salao: 55.5,
+    });
+  });
+
+  /** Garante que a soma dos repasses feche exatamente com o valor total da venda. */
+  it('preserva soma exata de centavos entre profissional e salão', () => {
+    const repasse = calcularRepasseVenda(100.05);
+    assert.equal(
+      Number((repasse.valor_profissional + repasse.valor_salao).toFixed(2)),
+      100.05
+    );
+  });
+
+  /** Rejeita valores totais negativos ou inválidos. */
+  it('lança erro quando o valor total é negativo ou inválido', () => {
+    assert.throws(() => calcularRepasseVenda(-10), /Valor total inválido/i);
+    assert.throws(() => calcularRepasseVenda('abc'), /Valor total inválido/i);
   });
 });

@@ -1,3 +1,5 @@
+import { PERCENTUAL_PROFISSIONAL } from '../constants/salon.js';
+
 /**
  * Arredonda um valor monetário para duas casas decimais evitando erros de ponto flutuante.
  */
@@ -80,4 +82,28 @@ export function calcularTotalVenda(
   }
 
   return arredondarMoeda(subtotal - descontoArredondado);
+}
+
+/**
+ * Calcula a divisão automática da venda entre profissional (70%) e salão (30%).
+ */
+export function calcularRepasseVenda(
+  valorTotal,
+  percentualProfissional = PERCENTUAL_PROFISSIONAL
+) {
+  const total = Number(valorTotal);
+  if (!Number.isFinite(total) || total < 0) {
+    throw new Error('Valor total inválido para cálculo do repasse.');
+  }
+
+  const totalArredondado = arredondarMoeda(total);
+  const valorProfissional = arredondarMoeda(
+    totalArredondado * percentualProfissional
+  );
+  const valorSalao = arredondarMoeda(totalArredondado - valorProfissional);
+
+  return {
+    valor_profissional: valorProfissional,
+    valor_salao: valorSalao,
+  };
 }

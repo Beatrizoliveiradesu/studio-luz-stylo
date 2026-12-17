@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SalonHeader } from './components';
 import { BRAND } from './constants/brand';
-import { Agendamentos, Clientes, Dashboard, Estoque } from './pages';
+import { Agendamentos, Clientes, Dashboard, Estoque, Vendas } from './pages';
 
 const ROTAS_ATIVAS = {
   dashboard: Dashboard,
   produtos_estoque: Estoque,
   clientes: Clientes,
   agendamentos: Agendamentos,
+  vendas: Vendas,
 };
 
 /**
